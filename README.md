@@ -271,9 +271,18 @@ Base path: `/api/v2.1` (throttled to 120 requests/minute).
 | `GET` | `/changes` | Alert feed — filters: `q`, `source`, `type`, `program`, `since`, `notified`, `page`, `per_page` |
 | `GET` | `/changes/count` | Totals (all / 24h / 7d / unnotified) |
 | `GET` | `/subdomains` | Historical passive subdomain observations (read-only) |
+| `GET` | `/assets` | Unified asset inventory — filters: `type`, `scope`, `status`, `provider`, `program`, `q`, `sort`, `direction` |
+| `GET` | `/assets/statistics` | Inventory KPIs, type/scope distributions, recent events |
+| `GET` | `/assets/{id}` (+`/history`, `/relationships`, `/observations`, `/technologies`, `/certificates`, `/dns`) | Asset detail sub-resources |
+| `GET` | `/programs/{id}/assets` (+`/statistics`) | Assets of one program |
+| `GET/POST` | `/discovery/jobs` (+`/{id}`, `/{id}/cancel`, `/sources`) | Queue, inspect and cancel passive discovery jobs |
+| `GET` | `/relationships` · `/relationships/graph` | Relationship edges and bounded graph traversal |
+| `GET` | `/asset-events` (+`/statistics`) | Historical asset event stream |
+| `GET` | `/certificates` · `/dns-records` · `/technologies` | Certificate, DNS and technology inventories |
 | `GET` | `/api/health` | API + MongoDB health |
 
-Full request/response reference: [`docs/API.md`](docs/API.md).
+Full request/response reference: [`docs/API.md`](docs/API.md) and
+[`docs/ASSET_INTELLIGENCE.md`](docs/ASSET_INTELLIGENCE.md).
 
 ---
 
@@ -285,9 +294,14 @@ Full request/response reference: [`docs/API.md`](docs/API.md).
 | `changes` | collector | `type` (`program_added`, `scope_added`, `scope_removed`, `out_scope_added`, `out_scope_removed`, `program_removed`, `conflict`), `target`, `source`, `detected_at`, `notified` |
 | `sync_runs` | collector | one document per run with status, duration and counters |
 | `subdomains` | manual discovery | Historical hostname per program; `observations` stores the latest collection time per source |
+| `assets` | asset intelligence engine | Unified inventory, unique on `(asset_type, canonical_value)` with scope status, confidence and provider provenance |
+| `asset_programs` / `asset_observations` / `asset_relationships` | asset intelligence engine | Program associations, append-only observations, relationship graph |
+| `dns_records` / `certificates` / `technologies` | asset intelligence engine | DNS snapshots, certificate inventory (unique fingerprint), technology observations |
+| `discovery_jobs` / `discovery_sources` / `asset_events` | engine + API | Idempotent job queue, provider health, historical event stream |
 
 The Python core and the Laravel models share this schema — it is the contract
-between the two services.
+between the two services. The Asset Intelligence schema is documented in
+[`docs/ASSET_INTELLIGENCE.md`](docs/ASSET_INTELLIGENCE.md).
 
 ---
 
@@ -331,15 +345,37 @@ between the two services.
 
 ---
 
+## Asset Intelligence (Module 01)
+
+The Advanced Asset Intelligence Engine adds a unified, historical asset
+inventory on top of scope monitoring: subdomain/certificate discovery,
+DNS/IP/ASN intelligence, scope-aware classification, a relationship
+graph, discovery jobs and notification digests.
+
+```bash
+# provider health, scope ingestion, passive discovery, monitoring, digests
+docker compose run --rm collector python asset_intel.py providers
+docker compose run --rm collector python asset_intel.py ingest-scopes -s hackerone -p example
+docker compose run --rm collector python asset_intel.py discover -s hackerone -p example
+docker compose run --rm collector python asset_intel.py monitor
+docker compose run --rm collector python asset_intel.py notify
+```
+
+Dashboard pages live under `/assets` (overview, inventory, detail,
+graph, DNS, certificates, technologies, discovery jobs). Full
+documentation: [`docs/ASSET_INTELLIGENCE.md`](docs/ASSET_INTELLIGENCE.md).
+
+---
+
 ## Tests
 
 ```bash
 cd Watch-Tower-Python-Core
 pip install -r requirements-dev.txt
-python -m unittest discover -s tests -v     # diff, normaliser, sync (mongomock)
+python -m unittest discover -s tests -v     # diff, normaliser, sync, asset intelligence (mongomock)
 
 cd ../Watch-Tower-Vue-Js-Core
-npm ci && npm run build                     # production build check
+npm ci && npm test && npm run build         # vitest + production build check
 
 cd ../Watch-Tower-Laravel-Core
 composer install && php artisan migrate

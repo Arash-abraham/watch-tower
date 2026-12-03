@@ -28,12 +28,19 @@ function buildQuery(params = {}) {
   return query ? `?${query}` : ''
 }
 
-async function request(path, params) {
+async function request(path, params, options = {}) {
   const url = `${BASE_URL}${path}${buildQuery(params)}`
+
+  const init = { headers: { Accept: 'application/json' } }
+  if (options.method) init.method = options.method
+  if (options.body !== undefined) {
+    init.headers['Content-Type'] = 'application/json'
+    init.body = JSON.stringify(options.body)
+  }
 
   let response
   try {
-    response = await fetch(url, { headers: { Accept: 'application/json' } })
+    response = await fetch(url, init)
   } catch (error) {
     throw new ApiError('Cannot reach the API. Is the backend running?', 0)
   }
@@ -62,6 +69,37 @@ export const api = {
   changeCounts: () => request('/changes/count'),
   stats: () => request('/stats'),
   sources: () => request('/sources'),
+
+  // --- Asset Intelligence --------------------------------------------------
+  assets: (params = {}) => request('/assets', params),
+  asset: (id) => request(`/assets/${encodeURIComponent(id)}`),
+  assetStatistics: () => request('/assets/statistics'),
+  assetHistory: (id, params = {}) => request(`/assets/${encodeURIComponent(id)}/history`, params),
+  assetRelationships: (id, params = {}) => request(`/assets/${encodeURIComponent(id)}/relationships`, params),
+  assetObservations: (id, params = {}) => request(`/assets/${encodeURIComponent(id)}/observations`, params),
+  assetTechnologies: (id) => request(`/assets/${encodeURIComponent(id)}/technologies`),
+  assetCertificates: (id) => request(`/assets/${encodeURIComponent(id)}/certificates`),
+  assetDns: (id, params = {}) => request(`/assets/${encodeURIComponent(id)}/dns`, params),
+
+  programAssets: (id, params = {}) => request(`/programs/${encodeURIComponent(id)}/assets`, params),
+  programAssetStatistics: (id) => request(`/programs/${encodeURIComponent(id)}/assets/statistics`),
+
+  discoveryJobs: (params = {}) => request('/discovery/jobs', params),
+  discoveryJob: (id) => request(`/discovery/jobs/${encodeURIComponent(id)}`),
+  discoverySources: () => request('/discovery/sources'),
+  createDiscoveryJob: (payload) => request('/discovery/jobs', undefined, { method: 'POST', body: payload }),
+  cancelDiscoveryJob: (id) =>
+    request(`/discovery/jobs/${encodeURIComponent(id)}/cancel`, undefined, { method: 'POST' }),
+
+  relationships: (params = {}) => request('/relationships', params),
+  relationshipGraph: (params = {}) => request('/relationships/graph', params),
+
+  assetEvents: (params = {}) => request('/asset-events', params),
+  assetEventStatistics: () => request('/asset-events/statistics'),
+
+  certificates: (params = {}) => request('/certificates', params),
+  dnsRecords: (params = {}) => request('/dns-records', params),
+  technologies: (params = {}) => request('/technologies', params),
 
   async health() {
     const response = await fetch(`${API_ROOT}/health`, { headers: { Accept: 'application/json' } })

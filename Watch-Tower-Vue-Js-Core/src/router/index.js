@@ -42,6 +42,48 @@ const routes = [
     component: MonitorsPage
   },
   {
+    // Advanced Asset Intelligence: unified inventory overview.
+    path: '/assets',
+    name: 'assets-overview',
+    component: () => import('../components/Content/AssetsOverviewPage.vue')
+  },
+  {
+    path: '/assets/inventory',
+    name: 'asset-inventory',
+    component: () => import('../components/Content/AssetInventoryPage.vue')
+  },
+  {
+    path: '/assets/graph',
+    name: 'asset-graph',
+    component: () => import('../components/Content/AssetGraphPage.vue')
+  },
+  {
+    path: '/assets/dns',
+    name: 'asset-dns',
+    component: () => import('../components/Content/DnsIntelligencePage.vue')
+  },
+  {
+    path: '/assets/certificates',
+    name: 'asset-certificates',
+    component: () => import('../components/Content/CertificatesPage.vue')
+  },
+  {
+    path: '/assets/technologies',
+    name: 'asset-technologies',
+    component: () => import('../components/Content/TechnologiesPage.vue')
+  },
+  {
+    path: '/assets/jobs',
+    name: 'asset-discovery-jobs',
+    component: () => import('../components/Content/DiscoveryJobsPage.vue')
+  },
+  {
+    path: '/assets/:id',
+    name: 'asset-detail',
+    component: () => import('../components/Content/AssetDetailPage.vue'),
+    props: true
+  },
+  {
     path: '/alerts',
     name: 'alerts',
     component: AlertsPage

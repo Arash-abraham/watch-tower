@@ -108,6 +108,23 @@ class Config(dict):
                 "DISCORD_WEBHOOK_URL": _get("DISCORD_WEBHOOK_URL"),
                 "NOTIFY_ON_FIRST_SEEN": _get_bool("NOTIFY_ON_FIRST_SEEN", True),
                 "NOTIFY_MAX_ITEMS": _get_int("NOTIFY_MAX_ITEMS", 40),
+                # --- asset intelligence -------------------------------------
+                "ASSET_NOTIFY_EVENTS": _get_list(
+                    "ASSET_NOTIFY_EVENTS",
+                    [
+                        "asset_discovered",
+                        "dns_record_added",
+                        "dns_record_removed",
+                        "certificate_discovered",
+                        "certificate_expiring",
+                        "technology_changed",
+                        "scope_classification_changed",
+                    ],
+                ),
+                "ASSET_NOTIFY_MAX_ITEMS": _get_int("ASSET_NOTIFY_MAX_ITEMS", 30),
+                "ASSET_NOTIFY_COOLDOWN_SECONDS": _get_int("ASSET_NOTIFY_COOLDOWN_SECONDS", 900),
+                "ASSET_INACTIVE_AFTER_MISSES": _get_int("ASSET_INACTIVE_AFTER_MISSES", 3),
+                "ASSET_CERT_EXPIRY_DAYS": _get_int("ASSET_CERT_EXPIRY_DAYS", 30),
                 # --- service ------------------------------------------------
                 "API_HOST": _get("API_HOST", "0.0.0.0"),
                 "API_PORT": _get_int("API_PORT", 8080),

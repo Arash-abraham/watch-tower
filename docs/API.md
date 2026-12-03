@@ -235,6 +235,107 @@ counted as a successful request, while the overall run is reported as `partial`.
 
 ---
 
+## Asset Intelligence
+
+Unified asset inventory written by the Asset Intelligence Engine
+(Module 01). All endpoints are read-only except discovery job
+creation/cancellation. Full module documentation (schema, providers,
+security model): [`ASSET_INTELLIGENCE.md`](ASSET_INTELLIGENCE.md).
+
+### `GET /api/v2.1/assets`
+
+Filters: `type` (asset type), `scope` (`IN_SCOPE`, `OUT_OF_SCOPE`,
+`UNKNOWN`, `PENDING_REVIEW`, `CONFLICT`), `status` (`ACTIVE`,
+`INACTIVE`, `UNREACHABLE`, `UNKNOWN`), `provider`, `program`
+(program id), `q` (canonical value substring), `sort`
+(`first_seen`, `last_seen`, `type`, `value`, `scope`, `confidence`),
+`direction`, `page`, `per_page`.
+
+```json
+{
+  "data": [
+    {
+      "id": "6750f0c1a1b2c3d4e5f60718",
+      "asset_type": "SUBDOMAIN",
+      "canonical_value": "api.example.com",
+      "display_value": "api.example.com",
+      "status": "ACTIVE",
+      "scope_status": "IN_SCOPE",
+      "confidence": 0.9,
+      "providers": ["crtsh", "subfinder"],
+      "program_ids": ["6712f0c1a1b2c3d4e5f60711"],
+      "metadata": {},
+      "first_seen": "2026-12-01T10:00:00+00:00",
+      "last_seen": "2026-12-03T04:00:00+00:00"
+    }
+  ],
+  "links": { "...": "..." },
+  "meta": { "...": "..." }
+}
+```
+
+### `GET /api/v2.1/assets/statistics`
+
+Global KPIs: totals, scope/type distributions, unique domain/IP/ASN
+counts, certificate and technology counts, 15 most recent events.
+
+### `GET /api/v2.1/assets/{id}`
+
+One asset, or `404`. Sub-resources (each paginated where applicable):
+
+- `/assets/{id}/history` — event timeline
+- `/assets/{id}/relationships` — edges plus the endpoint assets in one response
+- `/assets/{id}/observations` — append-only provider observations
+- `/assets/{id}/technologies` — technology observations
+- `/assets/{id}/certificates` — linked certificates
+- `/assets/{id}/dns` — DNS history (`record_type` filter)
+
+### `GET /api/v2.1/programs/{id}/assets`
+
+Assets associated with one program (`type`, `scope`, `status`, `q`
+filters). `/programs/{id}/assets/statistics` returns per-program KPIs.
+
+### Discovery jobs
+
+- `GET /api/v2.1/discovery/jobs` — filters: `status`, `program`.
+- `GET /api/v2.1/discovery/jobs/{id}` — one job.
+- `POST /api/v2.1/discovery/jobs` — body:
+  `{ "program_id": "...", "target": "example.com", "providers": ["crtsh"] }`.
+  The target must be an explicit wildcard in-scope root of the program
+  and every provider must be on the passive allowlist. Creation is
+  idempotent: `201` for a new job, `200` with the existing job when the
+  same program/target/providers combination was already queued.
+- `POST /api/v2.1/discovery/jobs/{id}/cancel` — cancels a `QUEUED` or
+  `RUNNING` job; `409` for finished jobs.
+- `GET /api/v2.1/discovery/sources` — provider success/failure counters.
+
+Jobs are executed by the Python collector (`asset_intel.py`), which
+honours cancellation between providers.
+
+### Relationships
+
+- `GET /api/v2.1/relationships` — edge list (`type`, `provider` filters).
+- `GET /api/v2.1/relationships/graph?asset_id=...&depth=2&limit=150&type=...` —
+  bounded BFS around one asset (`depth` ≤ 3, `limit` ≤ 300). Returns
+  `nodes`, `edges` and a `truncated` flag; the server never returns an
+  unlimited graph.
+
+### Asset events
+
+- `GET /api/v2.1/asset-events` — filters: `event_type`, `asset`,
+  `program`, `since`.
+- `GET /api/v2.1/asset-events/statistics` — totals plus per-type
+  24h/7d counters.
+
+### Inventories
+
+- `GET /api/v2.1/certificates` — `q` (CN/SAN/fingerprint),
+  `expiring_days`. `GET /api/v2.1/certificates/{id}` for one record.
+- `GET /api/v2.1/dns-records` — `hostname` (exact), `record_type`, `q`.
+- `GET /api/v2.1/technologies` — `category`, `q`.
+
+---
+
 ## Errors
 
 | Status | Meaning |
