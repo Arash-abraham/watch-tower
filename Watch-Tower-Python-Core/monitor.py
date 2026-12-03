@@ -236,6 +236,45 @@ def run_scope_intelligence(source: str, *, failed: bool = False, error: str | No
         return None
 
 
+def run_technology_intelligence():
+    """Module 03: drain queued fingerprint jobs and refresh exposure.
+
+    Passive by default — active HTTP fingerprinting only happens for
+    queued jobs whose targets the Module 02 evaluator confirms as
+    IN_SCOPE at run time. Failures here must never break the sync.
+    """
+    try:
+        from core.technology_intelligence import advisories as tech_advisories
+        from core.technology_intelligence.engine import TechnologyIntelligenceEngine
+        from core.technology_intelligence.jobs import FingerprintJobQueue
+        from database.db import get_db
+
+        database = get_db()
+        engine = TechnologyIntelligenceEngine(database, settings={
+            "confidence_change_threshold": config.TECH_CONFIDENCE_CHANGE_THRESHOLD or 0.15,
+            "removal_miss_threshold": config.TECH_REMOVAL_MISS_THRESHOLD or 3,
+            "fetch_timeout": config.TECH_FETCH_TIMEOUT or 10,
+            "fetch_max_bytes": config.TECH_FETCH_MAX_BYTES or 512000,
+            "fetch_max_redirects": config.TECH_FETCH_MAX_REDIRECTS or 3,
+            "custom_signature_path": config.TECH_SIGNATURE_PATH,
+        })
+        queue = FingerprintJobQueue(
+            database, engine,
+            max_attempts=config.TECH_JOB_MAX_ATTEMPTS or 3,
+            program_asset_limit=config.TECH_PROGRAM_JOB_ASSET_LIMIT or 25,
+            refresh_interval_hours=config.TECH_FINGERPRINT_INTERVAL_HOURS or 24,
+        )
+        stats = queue.drain(limit=config.TECH_JOB_DRAIN_LIMIT or 10)
+        exposure = tech_advisories.recompute_exposure(database)
+        if stats["processed"] or exposure["labeled"]:
+            log.info("technology intelligence: %s job(s) processed, %s observation(s) labeled",
+                     stats["processed"], exposure["labeled"])
+        return {"jobs": stats, "exposure": exposure}
+    except Exception:  # noqa: BLE001 - tech intel must never break the sync
+        log.exception("technology intelligence run failed")
+        return None
+
+
 def run_once(sources: list[str], args) -> int:
     failures = 0
     totals = {"inserted": 0, "updated": 0, "deactivated": 0, "changes": 0}
@@ -262,6 +301,8 @@ def run_once(sources: list[str], args) -> int:
         totals["changes"],
         failures,
     )
+    if not args.dry_run and not getattr(args, "no_tech_intel", False):
+        run_technology_intelligence()
     if not args.no_notify and not args.dry_run:
         failures += deliver_notifications()
         if not getattr(args, "no_scope_intel", False):
@@ -272,6 +313,14 @@ def run_once(sources: list[str], args) -> int:
                 scope_notifications.flush_notifications(get_db())
             except Exception:  # noqa: BLE001 - notification issues must not fail the run
                 log.exception("scope notification digest failed")
+        if not getattr(args, "no_tech_intel", False):
+            try:
+                from core.technology_intelligence import notifications as tech_notifications
+                from database.db import get_db
+
+                tech_notifications.send_digest(get_db())
+            except Exception:  # noqa: BLE001 - notification issues must not fail the run
+                log.exception("technology notification digest failed")
     return 1 if failures else 0
 
 
@@ -296,6 +345,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-programs", type=int, default=None, help="limit programs per source (debugging)")
     parser.add_argument("--no-notify", action="store_true", help="never send notifications")
     parser.add_argument("--no-scope-intel", action="store_true", help="skip the scope intelligence pipeline (Module 02)")
+    parser.add_argument("--no-tech-intel", action="store_true", help="skip the technology intelligence pipeline (Module 03)")
     parser.add_argument("--dry-run", action="store_true", help="fetch + normalise only, no database writes")
     parser.add_argument("--log-level", default=None)
     

@@ -127,6 +127,37 @@ const routes = [
     props: true
   },
   {
+    // Technology Intelligence: fingerprinting dashboard.
+    path: '/technology',
+    name: 'technology-overview',
+    component: () => import('../components/Content/TechnologyOverviewPage.vue')
+  },
+  {
+    path: '/technology/inventory',
+    name: 'technology-inventory',
+    component: () => import('../components/Content/TechnologyInventoryPage.vue')
+  },
+  {
+    path: '/technology/changes',
+    name: 'technology-changes',
+    component: () => import('../components/Content/TechnologyChangesPage.vue')
+  },
+  {
+    path: '/technology/exposure',
+    name: 'technology-exposure',
+    component: () => import('../components/Content/TechnologyExposurePage.vue')
+  },
+  {
+    path: '/technology/jobs',
+    name: 'technology-fingerprint-jobs',
+    component: () => import('../components/Content/FingerprintJobsPage.vue')
+  },
+  {
+    path: '/technology/catalog/:id',
+    name: 'technology-detail',
+    component: () => import('../components/Content/TechnologyDetailPage.vue')
+  },
+  {
     path: '/alerts',
     name: 'alerts',
     component: AlertsPage

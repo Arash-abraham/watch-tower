@@ -1,0 +1,40 @@
+{
+  "_comment": "Operator-maintained end-of-life / latest-version reference data. Dates are ISO (UTC). 'latest_known' feeds OUTDATED_TECHNOLOGY labels and should be refreshed alongside signatures.",
+  "php": {
+    "latest_known": "8.3",
+    "eol": [
+      {"family": "7.4", "eol_date": "2022-11-28"},
+      {"family": "8.0", "eol_date": "2023-11-26"},
+      {"family": "8.1", "eol_date": "2025-12-31"}
+    ],
+    "source_url": "https://endoflife.date/php"
+  },
+  "drupal": {
+    "latest_known": "10",
+    "eol": [
+      {"family": "7", "eol_date": "2025-01-05"},
+      {"family": "8", "eol_date": "2021-11-02"}
+    ],
+    "source_url": "https://endoflife.date/drupal"
+  },
+  "angular": {
+    "latest_known": "18",
+    "eol": [
+      {"family": "1", "eol_date": "2022-01-01"}
+    ],
+    "source_url": "https://endoflife.date/angular"
+  },
+  "bootstrap": {
+    "latest_known": "5.3",
+    "eol": [
+      {"family": "3", "eol_date": "2019-07-24"},
+      {"family": "4", "eol_date": "2023-01-01"}
+    ],
+    "source_url": "https://endoflife.date/bootstrap"
+  },
+  "jquery": {
+    "latest_known": "3.7",
+    "eol": [],
+    "source_url": "https://endoflife.date/jquery"
+  }
+}

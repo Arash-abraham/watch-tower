@@ -189,6 +189,66 @@ export const COLLECTION_STATUS_CLASSES = {
   FAILED: 'border-red-400/30 bg-red-400/10 text-red-300',
 }
 
+export const TECH_CATEGORY_LABELS = {
+  WEB_SERVER: 'Web server',
+  BACKEND_FRAMEWORK: 'Backend framework',
+  FRONTEND_FRAMEWORK: 'Frontend framework',
+  JAVASCRIPT_LIBRARY: 'JavaScript library',
+  CMS: 'CMS',
+  CDN_EDGE: 'CDN / Edge',
+  WAF: 'WAF',
+  CLOUD_PLATFORM: 'Cloud platform',
+  DATABASE: 'Database',
+  API_TECHNOLOGY: 'API technology',
+  AUTHENTICATION: 'Authentication',
+  LANGUAGE_RUNTIME: 'Language / Runtime',
+}
+
+export const TECH_EVENT_LABELS = {
+  TECHNOLOGY_FIRST_SEEN: 'First seen',
+  TECHNOLOGY_REDISCOVERED: 'Rediscovered',
+  TECHNOLOGY_REMOVED_FROM_OBSERVATION: 'No longer observed',
+  TECHNOLOGY_VERSION_CHANGED: 'Version changed',
+  TECHNOLOGY_CONFIDENCE_CHANGED: 'Confidence changed',
+  TECHNOLOGY_CATEGORY_CHANGED: 'Category changed',
+  TECHNOLOGY_CONFLICT_DETECTED: 'Signal conflict',
+  TECHNOLOGY_PROVIDER_FAILED: 'Provider failed',
+}
+
+export const TECH_STATUS_CLASSES = {
+  ACTIVE: 'border-emerald-400/30 bg-emerald-400/10 text-emerald-300',
+  STALE: 'border-amber-400/30 bg-amber-400/10 text-amber-300',
+  REMOVED: 'border-white/15 bg-white/5 text-gray-400',
+}
+
+export const TECH_EXPOSURE_LABELS = {
+  POSSIBLE_EXPOSURE: 'Possible exposure',
+  OUTDATED_TECHNOLOGY: 'Outdated',
+  END_OF_LIFE: 'End of life',
+  ADVISORY_MATCH: 'Advisory match',
+  NEEDS_MANUAL_REVIEW: 'Needs review',
+}
+
+export const TECH_EXPOSURE_CLASSES = {
+  POSSIBLE_EXPOSURE: 'border-orange-400/30 bg-orange-400/10 text-orange-300',
+  OUTDATED_TECHNOLOGY: 'border-amber-400/30 bg-amber-400/10 text-amber-300',
+  END_OF_LIFE: 'border-red-400/40 bg-red-400/15 text-red-300',
+  ADVISORY_MATCH: 'border-fuchsia-400/30 bg-fuchsia-400/10 text-fuchsia-300',
+  NEEDS_MANUAL_REVIEW: 'border-cyan-400/30 bg-cyan-400/10 text-cyan-300',
+}
+
+export function techCategoryLabel(category) {
+  return TECH_CATEGORY_LABELS[category] || category
+}
+
+export function techEventLabel(type) {
+  return TECH_EVENT_LABELS[type] || type
+}
+
+export function techExposureLabel(label) {
+  return TECH_EXPOSURE_LABELS[label] || label
+}
+
 export function scopeEventLabel(type) {
   return SCOPE_EVENT_LABELS[type] || type
 }

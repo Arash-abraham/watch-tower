@@ -393,6 +393,37 @@ change detail, rules explorer, conflict center, collection health) and
 
 ---
 
+## Technology & Fingerprint Intelligence (Module 03)
+
+The Technology Intelligence Engine detects which technologies run on
+inventoried assets (web servers, CDNs, CMS, frameworks, JS libraries,
+analytics, hosting, WAFs, …) from passive DNS signals and scope-gated
+active fingerprinting (HTTP headers, HTML content, script assets, TLS
+metadata). Every detection is evidence-backed with a confidence score
+and version precision; changes become an append-only event timeline;
+advisory/end-of-life matching produces conservative **review signals —
+never confirmed vulnerabilities**. Active fetches are SSRF-hardened
+(IP pinning, private-range rejection, redirect re-authorization,
+size/time caps) and only ever touch assets that are `IN_SCOPE` at
+execution time.
+
+```bash
+# runs automatically with every monitor.py cycle; manual tools:
+docker compose run --rm collector python tech_intel.py status
+docker compose run --rm collector python tech_intel.py fingerprint --program <id> --run
+docker compose run --rm collector python tech_intel.py jobs --drain
+docker compose run --rm collector python tech_intel.py exposure --recompute
+docker compose run --rm collector python tech_intel.py advisories --refresh
+docker compose run --rm collector python tech_intel.py signatures --validate
+```
+
+Dashboard pages live under `/technology` (overview, inventory, change
+timeline, exposure review, fingerprint jobs, per-technology detail),
+plus a Technology section on each asset page. Full documentation:
+[`docs/TECHNOLOGY_INTELLIGENCE.md`](docs/TECHNOLOGY_INTELLIGENCE.md).
+
+---
+
 ## Tests
 
 ```bash

@@ -16,9 +16,15 @@ use App\Http\Controllers\Api\ScopeCollectionJobsController;
 use App\Http\Controllers\Api\ScopeConflictsController;
 use App\Http\Controllers\Api\ScopeEvaluationController;
 use App\Http\Controllers\Api\ScopeRulesController;
+use App\Http\Controllers\Api\AssetTechnologyController;
+use App\Http\Controllers\Api\FingerprintJobsController;
+use App\Http\Controllers\Api\ProgramTechnologyController;
 use App\Http\Controllers\Api\StatsController;
 use App\Http\Controllers\Api\SubdomainsController;
 use App\Http\Controllers\Api\TechnologiesController;
+use App\Http\Controllers\Api\TechnologyAdvisoriesController;
+use App\Http\Controllers\Api\TechnologyCatalogController;
+use App\Http\Controllers\Api\TechnologyEventsController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -100,4 +106,35 @@ Route::prefix('v2.1')->middleware('throttle:120,1')->group(function () {
 
     Route::get('scope-conflicts', [ScopeConflictsController::class, 'index']);
     Route::post('scope-conflicts/{id}/resolve', [ScopeConflictsController::class, 'resolve']);
+
+    // --- Technology Intelligence -------------------------------------------
+    Route::get('technologies/catalog', [TechnologyCatalogController::class, 'catalog']);
+    Route::get('technologies/categories', [TechnologyCatalogController::class, 'categories']);
+    Route::get('technologies/statistics', [TechnologyCatalogController::class, 'statistics']);
+    Route::get('technologies/observations', [TechnologyCatalogController::class, 'observations']);
+    Route::get('technologies/signatures', [TechnologyCatalogController::class, 'signatures']);
+    Route::get('technologies/providers', [TechnologyCatalogController::class, 'providers']);
+    Route::get('technologies/{id}/advisories', [TechnologyCatalogController::class, 'advisories']);
+    Route::get('technologies/{id}', [TechnologyCatalogController::class, 'show']);
+
+    Route::get('assets/{id}/technology-history', [AssetTechnologyController::class, 'history']);
+    Route::get('assets/{id}/technology-events', [AssetTechnologyController::class, 'events']);
+    Route::get('assets/{id}/technology-exposure', [AssetTechnologyController::class, 'exposure']);
+    Route::get('assets/{id}/technology-observations', [AssetTechnologyController::class, 'technologies']);
+    Route::post('assets/{id}/fingerprint', [AssetTechnologyController::class, 'fingerprint']);
+
+    Route::get('programs/{id}/technologies', [ProgramTechnologyController::class, 'index']);
+    Route::get('programs/{id}/technology-statistics', [ProgramTechnologyController::class, 'statistics']);
+    Route::post('programs/{id}/fingerprint', [ProgramTechnologyController::class, 'fingerprint']);
+
+    Route::get('fingerprinting/jobs/statistics', [FingerprintJobsController::class, 'statistics']);
+    Route::get('fingerprinting/jobs', [FingerprintJobsController::class, 'index']);
+    Route::get('fingerprinting/jobs/{id}', [FingerprintJobsController::class, 'show']);
+    Route::post('fingerprinting/jobs/{id}/cancel', [FingerprintJobsController::class, 'cancel']);
+
+    Route::get('technology-events/statistics', [TechnologyEventsController::class, 'statistics']);
+    Route::get('technology-events', [TechnologyEventsController::class, 'index']);
+    Route::get('technology-events/{id}', [TechnologyEventsController::class, 'show']);
+
+    Route::get('technology-advisories', [TechnologyAdvisoriesController::class, 'index']);
 });

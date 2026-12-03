@@ -128,6 +128,7 @@ const navItems = [
   { label: 'Targets', route: '/targets' },
   { label: 'Assets', route: '/assets' },
   { label: 'Scope', route: '/scope' },
+  { label: 'Technology', route: '/technology' },
   { label: 'Monitors', route: '/monitors' },
   { label: 'Alerts', route: '/alerts' },
   { label: 'Setting', route: '/setting' },

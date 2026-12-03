@@ -30,6 +30,13 @@ def _get_int(name: str, default: int) -> int:
         return default
 
 
+def _get_float(name: str, default: float) -> float:
+    try:
+        return float(str(_get(name, str(default))).strip())
+    except (TypeError, ValueError):
+        return default
+
+
 def _get_bool(name: str, default: bool = False) -> bool:
     raw = _get(name)
     if raw is None:
@@ -135,6 +142,36 @@ class Config(dict):
                 ),
                 "SCOPE_ASYNC_IMPACT_THRESHOLD": _get_int(
                     "SCOPE_ASYNC_IMPACT_THRESHOLD", 2000
+                ),
+                # --- technology intelligence --------------------------------
+                "TECH_NOTIFY_MIN_PRIORITY": _get("TECH_NOTIFY_MIN_PRIORITY", "MEDIUM"),
+                "TECH_NOTIFY_MAX_ITEMS": _get_int("TECH_NOTIFY_MAX_ITEMS", 30),
+                "TECH_NOTIFY_COOLDOWN_SECONDS": _get_int(
+                    "TECH_NOTIFY_COOLDOWN_SECONDS", 900
+                ),
+                "TECH_NOTIFY_MUTED_PROGRAMS": _get_list(
+                    "TECH_NOTIFY_MUTED_PROGRAMS", []
+                ),
+                "TECH_REMOVAL_MISS_THRESHOLD": _get_int(
+                    "TECH_REMOVAL_MISS_THRESHOLD", 3
+                ),
+                "TECH_CONFIDENCE_CHANGE_THRESHOLD": _get_float(
+                    "TECH_CONFIDENCE_CHANGE_THRESHOLD", 0.15
+                ),
+                "TECH_FETCH_TIMEOUT": _get_int("TECH_FETCH_TIMEOUT", 10),
+                "TECH_FETCH_MAX_BYTES": _get_int("TECH_FETCH_MAX_BYTES", 512000),
+                "TECH_FETCH_MAX_REDIRECTS": _get_int("TECH_FETCH_MAX_REDIRECTS", 3),
+                "TECH_FINGERPRINT_INTERVAL_HOURS": _get_int(
+                    "TECH_FINGERPRINT_INTERVAL_HOURS", 24
+                ),
+                "TECH_JOB_MAX_ATTEMPTS": _get_int("TECH_JOB_MAX_ATTEMPTS", 3),
+                "TECH_JOB_DRAIN_LIMIT": _get_int("TECH_JOB_DRAIN_LIMIT", 10),
+                "TECH_PROGRAM_JOB_ASSET_LIMIT": _get_int(
+                    "TECH_PROGRAM_JOB_ASSET_LIMIT", 25
+                ),
+                "TECH_SIGNATURE_PATH": _get("TECH_SIGNATURE_PATH"),
+                "TECH_ADVISORY_SOURCES": _get_list(
+                    "TECH_ADVISORY_SOURCES", ["osv", "ghsa"]
                 ),
                 # --- service ------------------------------------------------
                 "API_HOST": _get("API_HOST", "0.0.0.0"),

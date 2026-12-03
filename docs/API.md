@@ -400,6 +400,71 @@ conflict resolutions.
 
 ---
 
+## Technology Intelligence
+
+Evidence-backed technology detection, change events, scope-gated
+fingerprint jobs and advisory reference data (see
+[`TECHNOLOGY_INTELLIGENCE.md`](TECHNOLOGY_INTELLIGENCE.md) for
+semantics). Exposure labels are review signals, **not** confirmed
+vulnerabilities; every exposure payload carries that disclaimer.
+
+### Catalog & observations
+
+- `GET /api/v2.1/technologies/catalog` — filters: `category`, `q`.
+- `GET /api/v2.1/technologies/categories` — the 12-category taxonomy.
+- `GET /api/v2.1/technologies/statistics` — catalog/observation
+  totals, by category/status/exposure label, top technologies.
+- `GET /api/v2.1/technologies/observations` — filters: `category`,
+  `status` (`ACTIVE|STALE|REMOVED`), `label`, `technology`, `program`,
+  `q`, `min_confidence`; each row carries evidence,
+  providers, version precision and the exposure block.
+- `GET /api/v2.1/technologies/signatures` — loaded signature pack
+  (read-only; filters: `category`, `provider`, `q`).
+- `GET /api/v2.1/technologies/providers` — provider health
+  (configured/available, consecutive failures, last success).
+- `GET /api/v2.1/technologies/{id}` — one catalog entry.
+- `GET /api/v2.1/technologies/{id}/advisories` — reference advisories
+  for that technology.
+
+### Per asset / program
+
+- `GET /api/v2.1/assets/{id}/technology-observations` — current
+  observations of one asset.
+- `GET /api/v2.1/assets/{id}/technology-history` — version timeline.
+- `GET /api/v2.1/assets/{id}/technology-events` — change events.
+- `GET /api/v2.1/assets/{id}/technology-exposure` — labelled
+  observations with `meta.disclaimer`.
+- `POST /api/v2.1/assets/{id}/fingerprint` — queue an ASSET
+  fingerprint job (body: optional `priority` 0–100). `201` new, `200`
+  with `meta.created=false` when an identical job is already
+  QUEUED/RUNNING. Scope is re-checked at execution time, never
+  trusted from queue time.
+- `GET /api/v2.1/programs/{id}/technologies` — aggregated per-program
+  inventory; filters: `category`, `status`.
+- `GET /api/v2.1/programs/{id}/technology-statistics`.
+- `POST /api/v2.1/programs/{id}/fingerprint` — queue a PROGRAM job
+  covering the program's IN_SCOPE subdomains (same dedupe contract).
+
+### Jobs, events, advisories
+
+- `GET /api/v2.1/fingerprinting/jobs` — filters: `status`,
+  `job_type` (`ASSET|PROGRAM`), `program`, `asset`.
+- `GET /api/v2.1/fingerprinting/jobs/statistics`.
+- `GET /api/v2.1/fingerprinting/jobs/{id}`.
+- `POST /api/v2.1/fingerprinting/jobs/{id}/cancel` — only
+  QUEUED/RUNNING jobs; otherwise `409`.
+- `GET /api/v2.1/technology-events` — filters: `event_type`,
+  `priority`, `technology`, `program`, `asset`.
+- `GET /api/v2.1/technology-events/statistics`.
+- `GET /api/v2.1/technology-events/{id}`.
+- `GET /api/v2.1/technology-advisories` — filters: `technology`,
+  `source`; responses include `meta.disclaimer`.
+
+The legacy `GET /api/v2.1/technologies` list and
+`GET /api/v2.1/assets/{id}/technologies` endpoints are unchanged.
+
+---
+
 ## Errors
 
 | Status | Meaning |

@@ -107,12 +107,46 @@
             </AsyncState>
           </section>
 
-          <!-- Technologies -->
+          <!-- Technology intelligence -->
           <section class="panel p-6">
-            <h2 class="mb-4 font-mono text-[11px] uppercase tracking-[0.14em] text-gray-500">Technologies</h2>
-            <AsyncState :loading="technologies.loading.value" :error="technologies.error.value" :empty="!techRows.length"
-                        empty-text="No passive technology observations." @retry="technologies.load">
-              <ul class="divide-y divide-white/[0.05]">
+            <div class="mb-4 flex items-center justify-between gap-2">
+              <h2 class="font-mono text-[11px] uppercase tracking-[0.14em] text-gray-500">Technology</h2>
+              <button
+                v-if="asset.asset_type === 'SUBDOMAIN'"
+                class="btn-ghost text-[11px]"
+                :disabled="fingerprinting"
+                title="Queues a scope-gated fingerprint job; only IN_SCOPE assets are ever contacted."
+                @click="requestFingerprint"
+              >
+                {{ fingerprinting ? 'Queuing…' : 'Fingerprint' }}
+              </button>
+            </div>
+            <p v-if="fingerprintMessage" class="mb-3 font-mono text-[11px]" :class="fingerprintFailed ? 'text-red-400' : 'text-emerald-300'">
+              {{ fingerprintMessage }}
+            </p>
+            <AsyncState :loading="techIntel.loading.value" :error="techIntel.error.value" :empty="!techIntelRows.length && !techRows.length"
+                        empty-text="No technology observations yet." @retry="techIntel.load">
+              <ul v-if="techIntelRows.length" class="divide-y divide-white/[0.05]">
+                <li v-for="tech in techIntelRows" :key="tech.id" class="flex items-center justify-between gap-3 py-2.5 text-sm">
+                  <div class="min-w-0">
+                    <p class="truncate text-gray-200">
+                      <RouterLink :to="`/technology/catalog/${encodeURIComponent(tech.technology)}`" class="hover:text-cyan-300">
+                        {{ tech.display_name || tech.technology }}
+                      </RouterLink>
+                      <span v-if="tech.version" class="text-gray-500">v{{ tech.version }} ({{ tech.version_precision }})</span>
+                    </p>
+                    <p class="truncate font-mono text-[11px] text-gray-600">
+                      {{ techCategoryLabel(tech.category) }} · {{ tech.detection_method || 'PASSIVE' }}
+                      <span v-if="(tech.exposure?.labels || []).length" class="text-amber-400/80"> · {{ tech.exposure.labels.map(techExposureLabel).join(', ') }}</span>
+                    </p>
+                  </div>
+                  <div class="flex shrink-0 items-center gap-2">
+                    <span :class="['rounded-full border px-2 py-0.5 font-mono text-[9px] uppercase tracking-wider', TECH_STATUS_CLASSES[tech.status] || '']">{{ tech.status }}</span>
+                    <span class="font-mono text-[11px] text-gray-600">{{ Math.round((tech.confidence || 0) * 100) }}%</span>
+                  </div>
+                </li>
+              </ul>
+              <ul v-else class="divide-y divide-white/[0.05]">
                 <li v-for="tech in techRows" :key="tech.id" class="flex items-center justify-between gap-3 py-2.5 text-sm">
                   <div class="min-w-0">
                     <p class="truncate text-gray-200">{{ tech.name }} <span v-if="tech.version" class="text-gray-500">v{{ tech.version }}</span></p>
@@ -147,15 +181,18 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { api } from '../../services/api'
 import { useApi } from '../../composables/useApi'
 import {
   SCOPE_STATUS_CLASSES,
+  TECH_STATUS_CLASSES,
   assetEventLabel,
   assetTypeLabel,
   formatDateTime,
   scopeStatusLabel,
+  techCategoryLabel,
+  techExposureLabel,
   timeAgo,
 } from '../../utils/format'
 import AsyncState from '../ui/AsyncState.vue'
@@ -172,7 +209,29 @@ const history = useApi(() => api.assetHistory(props.id, { per_page: 25 }))
 const dns = useApi(() => api.assetDns(props.id, { per_page: 25 }))
 const certificates = useApi(() => api.assetCertificates(props.id))
 const technologies = useApi(() => api.assetTechnologies(props.id))
+const techIntel = useApi(() => api.assetTechnologyObservations(props.id))
 const observations = useApi(() => api.assetObservations(props.id, { per_page: 25 }))
+
+const fingerprinting = ref(false)
+const fingerprintMessage = ref('')
+const fingerprintFailed = ref(false)
+
+async function requestFingerprint() {
+  fingerprinting.value = true
+  fingerprintMessage.value = ''
+  fingerprintFailed.value = false
+  try {
+    const response = await api.fingerprintAsset(props.id)
+    fingerprintMessage.value = response?.meta?.created === false
+      ? 'A fingerprint job is already queued for this asset.'
+      : 'Fingerprint job queued — the collector runs it after scope authorization.'
+  } catch (err) {
+    fingerprintFailed.value = true
+    fingerprintMessage.value = err?.message || 'Failed to queue the fingerprint job.'
+  } finally {
+    fingerprinting.value = false
+  }
+}
 
 const edges = computed(() => relationships.data.value?.data?.relationships ?? [])
 const relatedAssets = computed(() => relationships.data.value?.data?.assets ?? [])
@@ -180,6 +239,7 @@ const events = computed(() => history.data.value?.data ?? [])
 const dnsRows = computed(() => dns.data.value?.data ?? [])
 const certRows = computed(() => certificates.data.value?.data ?? [])
 const techRows = computed(() => technologies.data.value?.data ?? [])
+const techIntelRows = computed(() => techIntel.data.value?.data ?? [])
 const observationRows = computed(() => observations.data.value?.data ?? [])
 
 const metadataRows = computed(() => {

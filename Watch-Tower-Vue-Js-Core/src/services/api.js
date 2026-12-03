@@ -131,6 +131,39 @@ export const api = {
   resolveScopeConflict: (id, payload) =>
     request(`/scope-conflicts/${encodeURIComponent(id)}/resolve`, undefined, { method: 'POST', body: payload }),
 
+  // --- Technology Intelligence ---------------------------------------------
+  technologyCatalog: (params = {}) => request('/technologies/catalog', params),
+  technologyCatalogEntry: (id) => request(`/technologies/${encodeURIComponent(id)}`),
+  technologyCategories: () => request('/technologies/categories'),
+  technologyStatistics: () => request('/technologies/statistics'),
+  technologyObservations: (params = {}) => request('/technologies/observations', params),
+  technologySignatures: (params = {}) => request('/technologies/signatures', params),
+  technologyProviders: () => request('/technologies/providers'),
+  technologyCatalogAdvisories: (id) => request(`/technologies/${encodeURIComponent(id)}/advisories`),
+
+  assetTechnologyObservations: (id) => request(`/assets/${encodeURIComponent(id)}/technology-observations`),
+  assetTechnologyHistory: (id) => request(`/assets/${encodeURIComponent(id)}/technology-history`),
+  assetTechnologyEvents: (id, params = {}) => request(`/assets/${encodeURIComponent(id)}/technology-events`, params),
+  assetTechnologyExposure: (id) => request(`/assets/${encodeURIComponent(id)}/technology-exposure`),
+  fingerprintAsset: (id, payload = {}) =>
+    request(`/assets/${encodeURIComponent(id)}/fingerprint`, undefined, { method: 'POST', body: payload }),
+
+  programTechnologies: (id, params = {}) => request(`/programs/${encodeURIComponent(id)}/technologies`, params),
+  programTechnologyStatistics: (id) => request(`/programs/${encodeURIComponent(id)}/technology-statistics`),
+  fingerprintProgram: (id, payload = {}) =>
+    request(`/programs/${encodeURIComponent(id)}/fingerprint`, undefined, { method: 'POST', body: payload }),
+
+  fingerprintJobs: (params = {}) => request('/fingerprinting/jobs', params),
+  fingerprintJob: (id) => request(`/fingerprinting/jobs/${encodeURIComponent(id)}`),
+  fingerprintJobStatistics: () => request('/fingerprinting/jobs/statistics'),
+  cancelFingerprintJob: (id) =>
+    request(`/fingerprinting/jobs/${encodeURIComponent(id)}/cancel`, undefined, { method: 'POST' }),
+
+  technologyEvents: (params = {}) => request('/technology-events', params),
+  technologyEvent: (id) => request(`/technology-events/${encodeURIComponent(id)}`),
+  technologyEventStatistics: () => request('/technology-events/statistics'),
+  technologyAdvisories: (params = {}) => request('/technology-advisories', params),
+
   async health() {
     const response = await fetch(`${API_ROOT}/health`, { headers: { Accept: 'application/json' } })
     const body = await response.json().catch(() => ({}))
