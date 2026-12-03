@@ -424,6 +424,38 @@ plus a Technology section on each asset page. Full documentation:
 
 ---
 
+## Smart Change Detection & Risk Prioritization (Module 04)
+
+The Smart Intelligence Engine ingests every event from the asset,
+scope and technology modules (plus platform changes) into one
+canonical, deduplicated event model; flags noise (provider failures,
+formatting-only diffs, confidence drift) without deleting anything;
+correlates related events across assets, programs, relationships and
+time into **intelligence incidents**; and scores each incident with an
+explainable, versioned, reproducible priority (0–100). Incidents have
+a full lifecycle (acknowledge → investigate → resolve/dismiss →
+reopen on new evidence) with audit history, safe scope-respecting
+review recommendations, and feedback that tunes only your personal
+feed — never global scoring. **A score ranks investigation effort; it
+is not exploitability and never grants authorization.**
+
+```bash
+# runs automatically with every monitor.py cycle; manual tools:
+docker compose run --rm collector python smart_intel.py status
+docker compose run --rm collector python smart_intel.py run
+docker compose run --rm collector python smart_intel.py incidents --status open
+docker compose run --rm collector python smart_intel.py show <incident-id>
+docker compose run --rm collector python smart_intel.py digest --hours 24
+```
+
+Dashboard pages live under `/intel` (overview, unified event feed with
+noise/dead-letter views, incident management, incident detail with
+score breakdown and correlation evidence, settings with scoring-model
+transparency). Full documentation:
+[`docs/INTELLIGENCE_ENGINE.md`](docs/INTELLIGENCE_ENGINE.md).
+
+---
+
 ## Tests
 
 ```bash

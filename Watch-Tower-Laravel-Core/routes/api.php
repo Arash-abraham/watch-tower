@@ -18,6 +18,11 @@ use App\Http\Controllers\Api\ScopeEvaluationController;
 use App\Http\Controllers\Api\ScopeRulesController;
 use App\Http\Controllers\Api\AssetTechnologyController;
 use App\Http\Controllers\Api\FingerprintJobsController;
+use App\Http\Controllers\Api\IntelligenceEventsController;
+use App\Http\Controllers\Api\IntelligenceIncidentsController;
+use App\Http\Controllers\Api\IntelligenceOverviewController;
+use App\Http\Controllers\Api\IntelligencePreferencesController;
+use App\Http\Controllers\Api\IntelligenceScoringController;
 use App\Http\Controllers\Api\ProgramTechnologyController;
 use App\Http\Controllers\Api\StatsController;
 use App\Http\Controllers\Api\SubdomainsController;
@@ -137,4 +142,31 @@ Route::prefix('v2.1')->middleware('throttle:120,1')->group(function () {
     Route::get('technology-events/{id}', [TechnologyEventsController::class, 'show']);
 
     Route::get('technology-advisories', [TechnologyAdvisoriesController::class, 'index']);
+
+    // --- Smart Intelligence (Module 04) ----------------------------------
+    Route::get('intelligence/overview', [IntelligenceOverviewController::class, 'overview']);
+    Route::get('intelligence/statistics', [IntelligenceOverviewController::class, 'statistics']);
+
+    Route::get('intelligence/events/statistics', [IntelligenceEventsController::class, 'statistics']);
+    Route::get('intelligence/events', [IntelligenceEventsController::class, 'index']);
+    Route::get('intelligence/events/{id}', [IntelligenceEventsController::class, 'show']);
+
+    Route::get('intelligence/correlations', [IntelligenceIncidentsController::class, 'correlations']);
+    Route::get('intelligence/scoring-rules', [IntelligenceScoringController::class, 'rules']);
+    Route::get('intelligence/scoring-model', [IntelligenceScoringController::class, 'model']);
+    Route::get('intelligence/preferences', [IntelligencePreferencesController::class, 'show']);
+    Route::patch('intelligence/preferences', [IntelligencePreferencesController::class, 'update']);
+
+    Route::get('intelligence/incidents', [IntelligenceIncidentsController::class, 'index']);
+    Route::post('intelligence/incidents', [IntelligenceIncidentsController::class, 'store']);
+    Route::get('intelligence/incidents/{id}', [IntelligenceIncidentsController::class, 'show']);
+    Route::patch('intelligence/incidents/{id}', [IntelligenceIncidentsController::class, 'update']);
+    Route::post('intelligence/incidents/{id}/acknowledge', [IntelligenceIncidentsController::class, 'acknowledge']);
+    Route::post('intelligence/incidents/{id}/resolve', [IntelligenceIncidentsController::class, 'resolve']);
+    Route::post('intelligence/incidents/{id}/dismiss', [IntelligenceIncidentsController::class, 'dismiss']);
+    Route::post('intelligence/incidents/{id}/assign', [IntelligenceIncidentsController::class, 'assign']);
+    Route::get('intelligence/incidents/{id}/history', [IntelligenceIncidentsController::class, 'history']);
+    Route::get('intelligence/incidents/{id}/related-events', [IntelligenceIncidentsController::class, 'relatedEvents']);
+    Route::get('intelligence/incidents/{id}/recommendations', [IntelligenceIncidentsController::class, 'recommendations']);
+    Route::post('intelligence/incidents/{id}/feedback', [IntelligenceIncidentsController::class, 'feedback']);
 });

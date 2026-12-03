@@ -204,6 +204,56 @@ export const TECH_CATEGORY_LABELS = {
   LANGUAGE_RUNTIME: 'Language / Runtime',
 }
 
+export const INTEL_CATEGORY_LABELS = {
+  ASSET_DISCOVERY: 'Asset discovery',
+  SCOPE_CHANGE: 'Scope change',
+  INFRASTRUCTURE_CHANGE: 'Infrastructure change',
+  DNS_CHANGE: 'DNS change',
+  CERTIFICATE_CHANGE: 'Certificate change',
+  TECHNOLOGY_CHANGE: 'Technology change',
+  TECHNOLOGY_EXPOSURE: 'Technology exposure',
+  PROGRAM_CHANGE: 'Program change',
+  PROVIDER_HEALTH: 'Provider health',
+  ASSET_RELATIONSHIP_CHANGE: 'Relationship change',
+  MULTI_SIGNAL_CHANGE: 'Multi-signal change',
+}
+
+export const INCIDENT_STATUS_LABELS = {
+  OPEN: 'Open',
+  ACKNOWLEDGED: 'Acknowledged',
+  INVESTIGATING: 'Investigating',
+  RESOLVED: 'Resolved',
+  DISMISSED: 'Dismissed',
+  REOPENED: 'Reopened',
+}
+
+export const INCIDENT_STATUS_CLASSES = {
+  OPEN: 'border-cyan-400/30 bg-cyan-400/10 text-cyan-300',
+  ACKNOWLEDGED: 'border-blue-400/30 bg-blue-400/10 text-blue-300',
+  INVESTIGATING: 'border-amber-400/30 bg-amber-400/10 text-amber-300',
+  RESOLVED: 'border-emerald-400/30 bg-emerald-400/10 text-emerald-300',
+  DISMISSED: 'border-white/15 bg-white/5 text-gray-500',
+  REOPENED: 'border-orange-400/30 bg-orange-400/10 text-orange-300',
+}
+
+export const FEEDBACK_TYPE_LABELS = {
+  USEFUL: 'Useful',
+  NOT_USEFUL: 'Not useful',
+  DUPLICATE: 'Duplicate',
+  INCORRECT_CORRELATION: 'Wrong correlation',
+  INCORRECT_PRIORITY: 'Wrong priority',
+  FALSE_POSITIVE: 'False positive',
+  NEEDS_INVESTIGATION: 'Needs investigation',
+}
+
+export function intelCategoryLabel(category) {
+  return INTEL_CATEGORY_LABELS[category] || category
+}
+
+export function incidentStatusLabel(status) {
+  return INCIDENT_STATUS_LABELS[status] || status
+}
+
 export const TECH_EVENT_LABELS = {
   TECHNOLOGY_FIRST_SEEN: 'First seen',
   TECHNOLOGY_REDISCOVERED: 'Rediscovered',

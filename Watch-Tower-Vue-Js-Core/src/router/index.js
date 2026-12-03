@@ -158,6 +158,32 @@ const routes = [
     component: () => import('../components/Content/TechnologyDetailPage.vue')
   },
   {
+    // Smart Intelligence: cross-module change detection and prioritization.
+    path: '/intel',
+    name: 'intelligence-overview',
+    component: () => import('../components/Content/IntelligenceOverviewPage.vue')
+  },
+  {
+    path: '/intel/feed',
+    name: 'intelligence-feed',
+    component: () => import('../components/Content/IntelligenceFeedPage.vue')
+  },
+  {
+    path: '/intel/incidents',
+    name: 'intelligence-incidents',
+    component: () => import('../components/Content/IntelligenceIncidentsPage.vue')
+  },
+  {
+    path: '/intel/incidents/:id',
+    name: 'intelligence-incident-detail',
+    component: () => import('../components/Content/IntelligenceIncidentDetailPage.vue')
+  },
+  {
+    path: '/intel/settings',
+    name: 'intelligence-settings',
+    component: () => import('../components/Content/IntelligenceSettingsPage.vue')
+  },
+  {
     path: '/alerts',
     name: 'alerts',
     component: AlertsPage

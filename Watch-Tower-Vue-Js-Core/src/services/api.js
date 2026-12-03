@@ -164,6 +164,43 @@ export const api = {
   technologyEventStatistics: () => request('/technology-events/statistics'),
   technologyAdvisories: (params = {}) => request('/technology-advisories', params),
 
+  // --- Smart Intelligence (Module 04) ---------------------------------------
+  intelligenceOverview: () => request('/intelligence/overview'),
+  intelligenceStatistics: () => request('/intelligence/statistics'),
+
+  intelligenceEvents: (params = {}) => request('/intelligence/events', params),
+  intelligenceEvent: (id) => request(`/intelligence/events/${encodeURIComponent(id)}`),
+  intelligenceEventStatistics: () => request('/intelligence/events/statistics'),
+
+  intelligenceIncidents: (params = {}) => request('/intelligence/incidents', params),
+  intelligenceIncident: (id) => request(`/intelligence/incidents/${encodeURIComponent(id)}`),
+  createIntelligenceIncident: (payload) =>
+    request('/intelligence/incidents', undefined, { method: 'POST', body: payload }),
+  updateIntelligenceIncident: (id, payload) =>
+    request(`/intelligence/incidents/${encodeURIComponent(id)}`, undefined, { method: 'PATCH', body: payload }),
+  acknowledgeIncident: (id, payload = {}) =>
+    request(`/intelligence/incidents/${encodeURIComponent(id)}/acknowledge`, undefined, { method: 'POST', body: payload }),
+  resolveIncident: (id, payload = {}) =>
+    request(`/intelligence/incidents/${encodeURIComponent(id)}/resolve`, undefined, { method: 'POST', body: payload }),
+  dismissIncident: (id, payload = {}) =>
+    request(`/intelligence/incidents/${encodeURIComponent(id)}/dismiss`, undefined, { method: 'POST', body: payload }),
+  assignIncident: (id, payload = {}) =>
+    request(`/intelligence/incidents/${encodeURIComponent(id)}/assign`, undefined, { method: 'POST', body: payload }),
+  incidentHistory: (id) => request(`/intelligence/incidents/${encodeURIComponent(id)}/history`),
+  incidentRelatedEvents: (id, params = {}) =>
+    request(`/intelligence/incidents/${encodeURIComponent(id)}/related-events`, params),
+  incidentRecommendations: (id) =>
+    request(`/intelligence/incidents/${encodeURIComponent(id)}/recommendations`),
+  submitIncidentFeedback: (id, payload) =>
+    request(`/intelligence/incidents/${encodeURIComponent(id)}/feedback`, undefined, { method: 'POST', body: payload }),
+
+  intelligenceCorrelations: (params = {}) => request('/intelligence/correlations', params),
+  intelligenceScoringModel: () => request('/intelligence/scoring-model'),
+  intelligenceScoringRules: () => request('/intelligence/scoring-rules'),
+  intelligencePreferences: (params = {}) => request('/intelligence/preferences', params),
+  updateIntelligencePreferences: (payload) =>
+    request('/intelligence/preferences', undefined, { method: 'PATCH', body: payload }),
+
   async health() {
     const response = await fetch(`${API_ROOT}/health`, { headers: { Accept: 'application/json' } })
     const body = await response.json().catch(() => ({}))

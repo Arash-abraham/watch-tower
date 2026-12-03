@@ -465,6 +465,58 @@ The legacy `GET /api/v2.1/technologies` list and
 
 ---
 
+## Smart Intelligence
+
+Cross-module change detection and prioritization (see
+[`INTELLIGENCE_ENGINE.md`](INTELLIGENCE_ENGINE.md)). Priority scores
+rank investigation effort — they are **not** exploitability and never
+grant authorization.
+
+### Overview & events
+
+- `GET /api/v2.1/intelligence/overview` — KPIs, open incidents by
+  priority, 7-day category distribution, top incidents.
+- `GET /api/v2.1/intelligence/statistics` — totals by source module
+  and incident status.
+- `GET /api/v2.1/intelligence/events` — unified feed; filters:
+  `event_category`, `event_type`, `source_module`, `program`, `asset`,
+  `noise` (flagged noise view), `dead_letters`, `since_hours`, `q`.
+  Rows carry provenance (`source_collection`/`source_id`), occurrence
+  counters, noise reason and scope status at event time.
+- `GET /api/v2.1/intelligence/events/statistics`,
+  `GET /api/v2.1/intelligence/events/{id}`.
+
+### Incidents
+
+- `GET /api/v2.1/intelligence/incidents` — filters: `status`,
+  `priority`, `category`, `program`, `assigned_to`, `open_only`, `q`.
+- `POST /api/v2.1/intelligence/incidents` — manual incident (audited,
+  tagged `manual`, never auto-notifies).
+- `GET /api/v2.1/intelligence/incidents/{id}` — includes impact and
+  the full `score_explanation` (factors, weights, model version).
+- `PATCH /api/v2.1/intelligence/incidents/{id}` — title, tags,
+  `add_note`, or `status` (validated transition; invalid ⇒ `409`).
+- `POST …/{id}/acknowledge|resolve|dismiss|assign` — audited
+  lifecycle; resolving/dismissing never deletes events.
+- `GET …/{id}/history` — status history + audit log.
+- `GET …/{id}/related-events`, `GET …/{id}/recommendations`
+  (safe review steps + authorization note; most restrictive observed
+  scope status wins).
+- `POST …/{id}/feedback` — body `{feedback_type, comment?, user_id?}`;
+  feedback tunes personal preferences only, never global scoring.
+
+### Transparency & preferences
+
+- `GET /api/v2.1/intelligence/correlations` — why events were grouped.
+- `GET /api/v2.1/intelligence/scoring-model` — factor definitions,
+  weights, bands, principles, model version.
+- `GET /api/v2.1/intelligence/scoring-rules` — recent stored
+  calculations (reproducibility).
+- `GET|PATCH /api/v2.1/intelligence/preferences` — priority floor,
+  digest frequency, reversible mutes (`clear_mutes`).
+
+---
+
 ## Errors
 
 | Status | Meaning |

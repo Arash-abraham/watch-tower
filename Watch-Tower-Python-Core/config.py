@@ -173,6 +173,29 @@ class Config(dict):
                 "TECH_ADVISORY_SOURCES": _get_list(
                     "TECH_ADVISORY_SOURCES", ["osv", "ghsa"]
                 ),
+                # --- smart intelligence (Module 04) -------------------------
+                "INTEL_DEDUP_WINDOW_HOURS": _get_int("INTEL_DEDUP_WINDOW_HOURS", 24),
+                "INTEL_CORRELATION_WINDOW_HOURS": _get_int(
+                    "INTEL_CORRELATION_WINDOW_HOURS", 48
+                ),
+                "INTEL_AUTO_REOPEN": _get_bool("INTEL_AUTO_REOPEN", True),
+                "INTEL_NOTIFY_MIN_PRIORITY": _get("INTEL_NOTIFY_MIN_PRIORITY", "HIGH"),
+                "INTEL_NOTIFY_MAX_ITEMS": _get_int("INTEL_NOTIFY_MAX_ITEMS", 20),
+                "INTEL_NOTIFY_COOLDOWN_SECONDS": _get_int(
+                    "INTEL_NOTIFY_COOLDOWN_SECONDS", 900
+                ),
+                "INTEL_WEIGHTS": {
+                    "scope_expansion": _get_int("INTEL_WEIGHT_SCOPE_EXPANSION", 20),
+                    "new_asset_significance": _get_int("INTEL_WEIGHT_NEW_ASSET", 15),
+                    "technology_change": _get_int("INTEL_WEIGHT_TECH_CHANGE", 15),
+                    "advisory_relevance": _get_int("INTEL_WEIGHT_ADVISORY", 15),
+                    "infrastructure_change": _get_int(
+                        "INTEL_WEIGHT_INFRASTRUCTURE", 10
+                    ),
+                    "affected_assets": _get_int("INTEL_WEIGHT_AFFECTED_ASSETS", 10),
+                    "observation_confidence": _get_int("INTEL_WEIGHT_CONFIDENCE", 10),
+                    "program_context": _get_int("INTEL_WEIGHT_PROGRAM_CONTEXT", 5),
+                },
                 # --- service ------------------------------------------------
                 "API_HOST": _get("API_HOST", "0.0.0.0"),
                 "API_PORT": _get_int("API_PORT", 8080),

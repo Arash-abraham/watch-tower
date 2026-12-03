@@ -275,6 +275,32 @@ def run_technology_intelligence():
         return None
 
 
+def run_smart_intelligence():
+    """Module 04: ingest, correlate and score cross-module events.
+
+    Fault-isolated: a failure here never breaks collection or the
+    other intelligence modules.
+    """
+    try:
+        from core.intelligence.engine import SmartIntelligenceEngine
+        from database.db import get_db
+
+        engine = SmartIntelligenceEngine(
+            get_db(),
+            dedup_window_hours=config.INTEL_DEDUP_WINDOW_HOURS,
+            correlation_window_hours=config.INTEL_CORRELATION_WINDOW_HOURS,
+            weights=config.INTEL_WEIGHTS,
+            auto_reopen=config.INTEL_AUTO_REOPEN,
+        )
+        summary = engine.run_cycle()
+        log.info("smart intelligence: %s group(s), incidents %s",
+                 summary.get("groups"), summary.get("incidents"))
+        return summary
+    except Exception:  # noqa: BLE001 - module isolation (same as Modules 02/03)
+        log.exception("smart intelligence run failed")
+        return None
+
+
 def run_once(sources: list[str], args) -> int:
     failures = 0
     totals = {"inserted": 0, "updated": 0, "deactivated": 0, "changes": 0}
@@ -303,6 +329,8 @@ def run_once(sources: list[str], args) -> int:
     )
     if not args.dry_run and not getattr(args, "no_tech_intel", False):
         run_technology_intelligence()
+    if not args.dry_run and not getattr(args, "no_smart_intel", False):
+        run_smart_intelligence()
     if not args.no_notify and not args.dry_run:
         failures += deliver_notifications()
         if not getattr(args, "no_scope_intel", False):
@@ -321,6 +349,19 @@ def run_once(sources: list[str], args) -> int:
                 tech_notifications.send_digest(get_db())
             except Exception:  # noqa: BLE001 - notification issues must not fail the run
                 log.exception("technology notification digest failed")
+        if not getattr(args, "no_smart_intel", False):
+            try:
+                from core.intelligence import notifications as intel_notifications
+                from database.db import get_db
+
+                intel_notifications.send_digest(
+                    get_db(),
+                    min_priority=config.INTEL_NOTIFY_MIN_PRIORITY,
+                    max_items=config.INTEL_NOTIFY_MAX_ITEMS,
+                    cooldown_seconds=config.INTEL_NOTIFY_COOLDOWN_SECONDS,
+                )
+            except Exception:  # noqa: BLE001 - notification issues must not fail the run
+                log.exception("intelligence notification digest failed")
     return 1 if failures else 0
 
 
@@ -346,6 +387,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-notify", action="store_true", help="never send notifications")
     parser.add_argument("--no-scope-intel", action="store_true", help="skip the scope intelligence pipeline (Module 02)")
     parser.add_argument("--no-tech-intel", action="store_true", help="skip the technology intelligence pipeline (Module 03)")
+    parser.add_argument("--no-smart-intel", action="store_true", help="skip the smart intelligence pipeline (Module 04)")
     parser.add_argument("--dry-run", action="store_true", help="fetch + normalise only, no database writes")
     parser.add_argument("--log-level", default=None)
     
