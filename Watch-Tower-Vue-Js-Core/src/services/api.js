@@ -201,6 +201,67 @@ export const api = {
   updateIntelligencePreferences: (payload) =>
     request('/intelligence/preferences', undefined, { method: 'PATCH', body: payload }),
 
+  // --- Smart Reconnaissance (Module 05) ------------------------------------
+  reconOverview: () => request('/recon/overview'),
+  reconStatistics: () => request('/recon/statistics'),
+
+  workflows: (params = {}) => request('/workflows', params),
+  workflow: (id) => request(`/workflows/${encodeURIComponent(id)}`),
+  workflowStatistics: () => request('/workflows/statistics'),
+  createWorkflow: (payload) => request('/workflows', undefined, { method: 'POST', body: payload }),
+  updateWorkflow: (id, payload) =>
+    request(`/workflows/${encodeURIComponent(id)}`, undefined, { method: 'PATCH', body: payload }),
+  deleteWorkflow: (id) =>
+    request(`/workflows/${encodeURIComponent(id)}`, undefined, { method: 'DELETE' }),
+  duplicateWorkflow: (id) =>
+    request(`/workflows/${encodeURIComponent(id)}/duplicate`, undefined, { method: 'POST', body: {} }),
+  enableWorkflow: (id) =>
+    request(`/workflows/${encodeURIComponent(id)}/enable`, undefined, { method: 'POST', body: {} }),
+  disableWorkflow: (id) =>
+    request(`/workflows/${encodeURIComponent(id)}/disable`, undefined, { method: 'POST', body: {} }),
+  validateWorkflow: (id) =>
+    request(`/workflows/${encodeURIComponent(id)}/validate`, undefined, { method: 'POST', body: {} }),
+  previewWorkflow: (id, payload = {}) =>
+    request(`/workflows/${encodeURIComponent(id)}/preview`, undefined, { method: 'POST', body: payload }),
+  executeWorkflow: (id, payload) =>
+    request(`/workflows/${encodeURIComponent(id)}/execute`, undefined, { method: 'POST', body: payload }),
+
+  workflowRuns: (params = {}) => request('/workflow-runs', params),
+  workflowRun: (id) => request(`/workflow-runs/${encodeURIComponent(id)}`),
+  cancelWorkflowRun: (id) =>
+    request(`/workflow-runs/${encodeURIComponent(id)}/cancel`, undefined, { method: 'POST', body: {} }),
+  pauseWorkflowRun: (id) =>
+    request(`/workflow-runs/${encodeURIComponent(id)}/pause`, undefined, { method: 'POST', body: {} }),
+  resumeWorkflowRun: (id) =>
+    request(`/workflow-runs/${encodeURIComponent(id)}/resume`, undefined, { method: 'POST', body: {} }),
+  workflowRunSteps: (id) => request(`/workflow-runs/${encodeURIComponent(id)}/steps`),
+  workflowRunArtifacts: (id, params = {}) =>
+    request(`/workflow-runs/${encodeURIComponent(id)}/artifacts`, params),
+
+  workflowSchedules: (params = {}) => request('/workflow-schedules', params),
+  createWorkflowSchedule: (payload) =>
+    request('/workflow-schedules', undefined, { method: 'POST', body: payload }),
+  updateWorkflowSchedule: (id, payload) =>
+    request(`/workflow-schedules/${encodeURIComponent(id)}`, undefined, { method: 'PATCH', body: payload }),
+  deleteWorkflowSchedule: (id) =>
+    request(`/workflow-schedules/${encodeURIComponent(id)}`, undefined, { method: 'DELETE' }),
+
+  reconPolicy: () => request('/recon/policy'),
+  updateReconPolicy: (payload) =>
+    request('/recon/policy', undefined, { method: 'PATCH', body: payload }),
+
+  reconTools: () => request('/recon/tools'),
+  reconToolsHealth: () => request('/recon/tools/health'),
+
+  reconAuditLogs: (params = {}) => request('/recon/audit-logs', params),
+  reconArtifacts: (params = {}) => request('/recon/artifacts', params),
+
+  reconKillSwitch: () => request('/recon/kill-switch'),
+  engageKillSwitch: (payload = {}) =>
+    request('/recon/kill-switch', undefined, { method: 'POST', body: payload }),
+  disengageKillSwitch: () =>
+    request('/recon/kill-switch', undefined, { method: 'DELETE', body: {} }),
+
   async health() {
     const response = await fetch(`${API_ROOT}/health`, { headers: { Accept: 'application/json' } })
     const body = await response.json().catch(() => ({}))

@@ -130,6 +130,7 @@ const navItems = [
   { label: 'Scope', route: '/scope' },
   { label: 'Technology', route: '/technology' },
   { label: 'Intel', route: '/intel' },
+  { label: 'Recon', route: '/recon' },
   { label: 'Monitors', route: '/monitors' },
   { label: 'Alerts', route: '/alerts' },
   { label: 'Setting', route: '/setting' },

@@ -184,6 +184,38 @@ const routes = [
     component: () => import('../components/Content/IntelligenceSettingsPage.vue')
   },
   {
+    // Smart Reconnaissance (Module 05): authorized, scope-gated automation.
+    path: '/recon',
+    name: 'recon-overview',
+    component: () => import('../components/Content/ReconOverviewPage.vue')
+  },
+  {
+    path: '/recon/workflows',
+    name: 'recon-workflows',
+    component: () => import('../components/Content/ReconWorkflowsPage.vue')
+  },
+  {
+    path: '/recon/runs',
+    name: 'recon-runs',
+    component: () => import('../components/Content/ReconWorkflowRunsPage.vue')
+  },
+  {
+    path: '/recon/runs/:id',
+    name: 'recon-run-detail',
+    component: () => import('../components/Content/ReconWorkflowRunDetailPage.vue'),
+    props: true
+  },
+  {
+    path: '/recon/schedules',
+    name: 'recon-schedules',
+    component: () => import('../components/Content/ReconSchedulesPage.vue')
+  },
+  {
+    path: '/recon/settings',
+    name: 'recon-settings',
+    component: () => import('../components/Content/ReconSettingsPage.vue')
+  },
+  {
     path: '/alerts',
     name: 'alerts',
     component: AlertsPage

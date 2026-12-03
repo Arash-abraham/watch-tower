@@ -127,6 +127,17 @@ export const ASSET_EVENT_LABELS = {
   ASSET_ASSOCIATION_CHANGED: 'Program association changed',
 }
 
+export const RUN_STATUS_CLASSES = {
+  PENDING: 'border-white/15 bg-white/5 text-gray-300',
+  QUEUED: 'border-white/15 bg-white/5 text-gray-300',
+  RUNNING: 'border-cyan-400/30 bg-cyan-400/10 text-cyan-300',
+  PAUSED: 'border-amber-400/30 bg-amber-400/10 text-amber-300',
+  COMPLETED: 'border-emerald-400/30 bg-emerald-400/10 text-emerald-300',
+  COMPLETED_WITH_WARNINGS: 'border-amber-400/30 bg-amber-400/10 text-amber-300',
+  FAILED: 'border-red-400/30 bg-red-400/10 text-red-300',
+  CANCELLED: 'border-white/15 bg-white/5 text-gray-500',
+}
+
 export const JOB_STATUS_CLASSES = {
   QUEUED: 'border-white/15 bg-white/5 text-gray-300',
   RUNNING: 'border-cyan-400/30 bg-cyan-400/10 text-cyan-300',

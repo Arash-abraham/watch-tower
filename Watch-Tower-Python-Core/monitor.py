@@ -301,6 +301,33 @@ def run_smart_intelligence():
         return None
 
 
+def run_recon():
+    """Module 05: enqueue due schedules, recover interrupted runs and
+    execute queued workflow runs. Fault-isolated like Modules 02-04."""
+    try:
+        from core.recon import kill_switch, scheduler
+        from core.recon.engine import WorkflowEngine
+        from database.db import get_db
+
+        database = get_db()
+        engine = WorkflowEngine(database)
+        recovered = engine.recover_interrupted()
+        if recovered.get("requeued") or recovered.get("failed"):
+            log.info("recon recovery: %s requeued, %s failed",
+                     recovered.get("requeued"), recovered.get("failed"))
+        created = scheduler.enqueue_due(database, engine)
+        if created:
+            log.info("recon scheduler: %s run(s) enqueued", len(created))
+        processed = engine.process_queued(limit=1)
+        for run in processed:
+            log.info("recon run %s finished with status %s", run.get("_id"), run.get("status"))
+        return {"scheduled": len(created), "processed": len(processed),
+                "recovered": recovered}
+    except Exception:  # noqa: BLE001 - module isolation
+        log.exception("recon automation run failed")
+        return None
+
+
 def run_once(sources: list[str], args) -> int:
     failures = 0
     totals = {"inserted": 0, "updated": 0, "deactivated": 0, "changes": 0}
@@ -331,6 +358,8 @@ def run_once(sources: list[str], args) -> int:
         run_technology_intelligence()
     if not args.dry_run and not getattr(args, "no_smart_intel", False):
         run_smart_intelligence()
+    if not args.dry_run and not getattr(args, "no_recon", False):
+        run_recon()
     if not args.no_notify and not args.dry_run:
         failures += deliver_notifications()
         if not getattr(args, "no_scope_intel", False):
@@ -388,6 +417,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-scope-intel", action="store_true", help="skip the scope intelligence pipeline (Module 02)")
     parser.add_argument("--no-tech-intel", action="store_true", help="skip the technology intelligence pipeline (Module 03)")
     parser.add_argument("--no-smart-intel", action="store_true", help="skip the smart intelligence pipeline (Module 04)")
+    parser.add_argument("--no-recon", action="store_true", help="skip the recon automation pipeline (Module 05)")
     parser.add_argument("--dry-run", action="store_true", help="fetch + normalise only, no database writes")
     parser.add_argument("--log-level", default=None)
     

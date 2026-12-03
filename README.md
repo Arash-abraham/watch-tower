@@ -41,6 +41,7 @@ The scope collector only reads public scope definitions. Optional asset discover
 | REST API: programs, changes, stats, sources, subdomains, health | ✅ |
 | Dashboard: live stats, program browser, alert feed, sources, monitors | ✅ |
 | Subdomain / asset discovery | ✅ opt-in, passive multi-provider discovery for explicit wildcard scopes |
+| Smart recon workflows (Module 05) | ✅ authorized, scope-gated, policy-bounded workflow automation with audit trail, schedules and kill switch |
 | Authentication / multi-tenant workspaces | 🚧 planned |
 
 ---
@@ -279,10 +280,19 @@ Base path: `/api/v2.1` (throttled to 120 requests/minute).
 | `GET` | `/relationships` · `/relationships/graph` | Relationship edges and bounded graph traversal |
 | `GET` | `/asset-events` (+`/statistics`) | Historical asset event stream |
 | `GET` | `/certificates` · `/dns-records` · `/technologies` | Certificate, DNS and technology inventories |
+| `GET/POST` | `/workflows` (+`/{id}`, `/duplicate`, `/enable`, `/disable`, `/validate`, `/preview`, `/execute`, `/statistics`) | Recon workflow catalog and execution enqueue |
+| `GET` | `/workflow-runs` (+`/{id}`, `/steps`, `/artifacts`, `/cancel`, `/pause`, `/resume`) | Recon executions, monitoring and control |
+| `GET/POST/PATCH/DELETE` | `/workflow-schedules` | Recurring recon schedules (atomic Python-side claims) |
+| `GET/PATCH` | `/recon/policy` | Execution & safety policy review (narrowing only; nuclei opt-in is audited) |
+| `GET` | `/recon/tools` · `/recon/tools/health` | Tool adapter availability (last engine snapshot) |
+| `GET` | `/recon/audit-logs` · `/recon/artifacts` | Authorization/execution audit trail and artifact explorer |
+| `GET/POST/DELETE` | `/recon/kill-switch` | Global emergency stop |
+| `GET` | `/recon/overview` · `/recon/statistics` | Recon dashboard cards |
 | `GET` | `/api/health` | API + MongoDB health |
 
 Full request/response reference: [`docs/API.md`](docs/API.md) and
-[`docs/ASSET_INTELLIGENCE.md`](docs/ASSET_INTELLIGENCE.md).
+[`docs/ASSET_INTELLIGENCE.md`](docs/ASSET_INTELLIGENCE.md) and
+[`docs/RECON.md`](docs/RECON.md).
 
 ---
 
@@ -298,6 +308,9 @@ Full request/response reference: [`docs/API.md`](docs/API.md) and
 | `asset_programs` / `asset_observations` / `asset_relationships` | asset intelligence engine | Program associations, append-only observations, relationship graph |
 | `dns_records` / `certificates` / `technologies` | asset intelligence engine | DNS snapshots, certificate inventory (unique fingerprint), technology observations |
 | `discovery_jobs` / `discovery_sources` / `asset_events` | engine + API | Idempotent job queue, provider health, historical event stream |
+| `workflow_definitions` / `workflow_runs` / `workflow_steps` | engine + API | Workflow catalog and execution state (Module 05) |
+| `workflow_artifacts` / `workflow_schedules` | engine + API | Step outputs and recurring schedules (Module 05) |
+| `execution_policies` / `execution_audit_logs` / `recon_tool_registry` / `recon_control` | engine + API | Safety policy, authorization audit trail, tool health, kill switch (Module 05) |
 
 The Python core and the Laravel models share this schema — it is the contract
 between the two services. The Asset Intelligence schema is documented in
@@ -456,11 +469,38 @@ transparency). Full documentation:
 
 ---
 
+## Smart Reconnaissance & Workflow Orchestration (Module 05)
+
+Watch Tower can run **authorized, scope-gated, fully audited reconnaissance
+workflows**: discovery, validation, enrichment and review for assets you are
+explicitly authorized to test. Scope is revalidated immediately before every
+target contact (fail closed), the execution policy and global kill switch are
+enforced independently by the API and the Python engine, nuclei template checks
+are off by default and require reviewed allowlisted templates, and every
+authorization decision lands in `execution_audit_logs`.
+
+```bash
+# runs automatically with every monitor.py cycle; manual tools:
+docker compose run --rm collector python recon.py status
+docker compose run --rm collector python recon.py list
+docker compose run --rm collector python recon.py run http-asset-enrichment --source hackerone --slug example
+docker compose run --rm collector python recon.py runs --status COMPLETED
+docker compose run --rm collector python recon.py kill --reason "emergency stop"
+```
+
+Dashboard pages live under `/recon` (overview, workflow catalog with
+execute/preview, run monitoring with steps and artifacts, schedules, policy &
+kill-switch settings, audit trail). Full documentation:
+[`docs/RECON.md`](docs/RECON.md).
+
+---
+
 ## Tests
 
 ```bash
 cd Watch-Tower-Python-Core
 pip install -r requirements-dev.txt
+python -m pytest tests/ -q              # recon engine: policy, adapters, validator, engine (mongomock)
 python -m unittest discover -s tests -v     # diff, normaliser, sync, asset intelligence (mongomock)
 
 cd ../Watch-Tower-Vue-Js-Core

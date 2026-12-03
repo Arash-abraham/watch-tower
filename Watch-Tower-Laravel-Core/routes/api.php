@@ -24,6 +24,15 @@ use App\Http\Controllers\Api\IntelligenceOverviewController;
 use App\Http\Controllers\Api\IntelligencePreferencesController;
 use App\Http\Controllers\Api\IntelligenceScoringController;
 use App\Http\Controllers\Api\ProgramTechnologyController;
+use App\Http\Controllers\Api\ReconArtifactsController;
+use App\Http\Controllers\Api\ReconAuditLogsController;
+use App\Http\Controllers\Api\ReconKillSwitchController;
+use App\Http\Controllers\Api\ReconOverviewController;
+use App\Http\Controllers\Api\ReconPoliciesController;
+use App\Http\Controllers\Api\ReconToolsController;
+use App\Http\Controllers\Api\WorkflowRunsController;
+use App\Http\Controllers\Api\WorkflowSchedulesController;
+use App\Http\Controllers\Api\WorkflowsController;
 use App\Http\Controllers\Api\StatsController;
 use App\Http\Controllers\Api\SubdomainsController;
 use App\Http\Controllers\Api\TechnologiesController;
@@ -169,4 +178,47 @@ Route::prefix('v2.1')->middleware('throttle:120,1')->group(function () {
     Route::get('intelligence/incidents/{id}/related-events', [IntelligenceIncidentsController::class, 'relatedEvents']);
     Route::get('intelligence/incidents/{id}/recommendations', [IntelligenceIncidentsController::class, 'recommendations']);
     Route::post('intelligence/incidents/{id}/feedback', [IntelligenceIncidentsController::class, 'feedback']);
+
+    // --- Smart Reconnaissance (Module 05) ---------------------------------
+    Route::get('recon/overview', [ReconOverviewController::class, 'overview']);
+    Route::get('recon/statistics', [ReconOverviewController::class, 'statistics']);
+
+    Route::get('workflows/statistics', [WorkflowsController::class, 'statistics']);
+    Route::get('workflows', [WorkflowsController::class, 'index']);
+    Route::post('workflows', [WorkflowsController::class, 'store']);
+    Route::get('workflows/{id}', [WorkflowsController::class, 'show']);
+    Route::patch('workflows/{id}', [WorkflowsController::class, 'update']);
+    Route::delete('workflows/{id}', [WorkflowsController::class, 'destroy']);
+    Route::post('workflows/{id}/duplicate', [WorkflowsController::class, 'duplicate']);
+    Route::post('workflows/{id}/enable', [WorkflowsController::class, 'enable']);
+    Route::post('workflows/{id}/disable', [WorkflowsController::class, 'disable']);
+    Route::post('workflows/{id}/validate', [WorkflowsController::class, 'validateDefinition']);
+    Route::post('workflows/{id}/preview', [WorkflowsController::class, 'preview']);
+    Route::post('workflows/{id}/execute', [WorkflowsController::class, 'execute']);
+
+    Route::get('workflow-runs', [WorkflowRunsController::class, 'index']);
+    Route::get('workflow-runs/{id}', [WorkflowRunsController::class, 'show']);
+    Route::post('workflow-runs/{id}/cancel', [WorkflowRunsController::class, 'cancel']);
+    Route::post('workflow-runs/{id}/pause', [WorkflowRunsController::class, 'pause']);
+    Route::post('workflow-runs/{id}/resume', [WorkflowRunsController::class, 'resume']);
+    Route::get('workflow-runs/{id}/steps', [WorkflowRunsController::class, 'steps']);
+    Route::get('workflow-runs/{id}/artifacts', [WorkflowRunsController::class, 'artifacts']);
+
+    Route::get('workflow-schedules', [WorkflowSchedulesController::class, 'index']);
+    Route::post('workflow-schedules', [WorkflowSchedulesController::class, 'store']);
+    Route::patch('workflow-schedules/{id}', [WorkflowSchedulesController::class, 'update']);
+    Route::delete('workflow-schedules/{id}', [WorkflowSchedulesController::class, 'destroy']);
+
+    Route::get('recon/policy', [ReconPoliciesController::class, 'show']);
+    Route::patch('recon/policy', [ReconPoliciesController::class, 'update']);
+
+    Route::get('recon/tools', [ReconToolsController::class, 'index']);
+    Route::get('recon/tools/health', [ReconToolsController::class, 'health']);
+
+    Route::get('recon/audit-logs', [ReconAuditLogsController::class, 'index']);
+    Route::get('recon/artifacts', [ReconArtifactsController::class, 'index']);
+
+    Route::get('recon/kill-switch', [ReconKillSwitchController::class, 'show']);
+    Route::post('recon/kill-switch', [ReconKillSwitchController::class, 'engage']);
+    Route::delete('recon/kill-switch', [ReconKillSwitchController::class, 'disengage']);
 });

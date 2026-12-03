@@ -515,6 +515,93 @@ grant authorization.
 - `GET|PATCH /api/v2.1/intelligence/preferences` — priority floor,
   digest frequency, reversible mutes (`clear_mutes`).
 
+## Smart Reconnaissance
+
+Authorized, scope-gated, audited recon automation (see
+[`RECON.md`](RECON.md)). Execution happens in the Python engine; the
+API enqueues, inspects and controls. Everything is fail-closed:
+out-of-scope targets are denied, nuclei requires the policy opt-in,
+and the kill switch blocks all new work.
+
+### Overview
+
+- `GET /api/v2.1/recon/overview` — totals, runs by status, kill-switch
+  state, recent runs and recon-published discovery events.
+- `GET /api/v2.1/recon/statistics` — runs by trigger, artifacts by
+  type, audit-action count.
+
+### Workflows
+
+- `GET /api/v2.1/workflows` — catalog; filters: `enabled`, `trigger`,
+  `builtin`, `q`, `page`, `per_page`.
+- `GET /api/v2.1/workflows/statistics` — catalog KPIs.
+- `GET /api/v2.1/workflows/{id}` — one definition (accepts id, `key` or
+  `builtin_key`).
+- `POST /api/v2.1/workflows` — create custom definition (validated
+  server-side: step ids unique, no `command`/`shell`/`exec`-style config
+  keys, nuclei gate, retry ≤ 5, `depends_on` closure).
+- `PATCH /api/v2.1/workflows/{id}` — update (built-ins refused, `409`).
+- `DELETE /api/v2.1/workflows/{id}` — delete (built-ins refused, `409`).
+- `POST …/{id}/duplicate` — copy; starts **disabled** pending review.
+- `POST …/{id}/enable|disable` — toggle execution eligibility.
+- `POST …/{id}/validate` — server-side validation report
+  `{ valid, problems[] }`.
+- `POST …/{id}/preview` — resolve the exact target list
+  (`target_selection.policy`: `program_in_scope` | `asset_ids` |
+  `custom_targets`) without executing; capped and truncated in the
+  response.
+- `POST …/{id}/execute` — body `{ program_id, owner? }`. Kill-switch
+  check → dedup (active run for the same workflow + program returns
+  `{ deduplicated: true }`) → per-program hourly quota (default 10) →
+  enqueues a `QUEUED` run. Runs execute on the engine's next pass.
+
+### Runs
+
+- `GET /api/v2.1/workflow-runs` — filters: `status`, `trigger`,
+  `program`, `workflow`, `since_hours`, `page`, `per_page`.
+- `GET /api/v2.1/workflow-runs/{id}` — full execution state
+  (progress, targets, warnings, errors, recovery count).
+- `POST …/{id}/cancel` — honored at the next step boundary; tracked
+  tool PIDs get SIGTERM.
+- `POST …/{id}/pause` / `POST …/{id}/resume` — re-queues the run;
+  completed steps are never re-executed. Resume fails while the kill
+  switch is engaged.
+- `GET …/{id}/steps` — per-step status, timings, retries, errors.
+- `GET …/{id}/artifacts` — artifacts of the run (`artifact_type` filter).
+
+### Schedules
+
+- `GET /api/v2.1/workflow-schedules` — filters: `enabled`, `program`.
+- `POST /api/v2.1/workflow-schedules` — body `{ workflow_id, program_id,
+  schedule_type: hourly|daily|weekly|cron, timezone, hour?, minute?,
+  day_of_week?, cron?, enabled? }`. Next fire time computed server-side
+  (IANA timezone); impossible schedules are rejected with `422`.
+- `PATCH /api/v2.1/workflow-schedules/{id}` — updates and recomputes
+  the next run when enabled.
+- `DELETE /api/v2.1/workflow-schedules/{id}`.
+- Claiming is atomic in the Python scheduler — never double-enqueued.
+
+### Policy, tools, audit, kill switch
+
+- `GET /api/v2.1/recon/policy` — effective policy (stored over
+  conservative defaults), approved nuclei templates, warnings.
+- `PATCH /api/v2.1/recon/policy` — update editable keys (numeric limits,
+  lists, ports, `nuclei_enabled`). Disabling is always allowed; enabling
+  nuclei is an audited action and still restricted to allowlisted
+  templates. Unknown keys are dropped; values are validated/coerced.
+- `GET /api/v2.1/recon/tools` — per-tool installed/version status with
+  last-health timestamp (reported from engine snapshots, never faked).
+- `GET /api/v2.1/recon/tools/health` — aggregate counts.
+- `GET /api/v2.1/recon/audit-logs` — filters: `action`, `decision`,
+  `actor`, `program`, `run_id`, `since_hours`, `q` (regex-escaped
+  target search).
+- `GET /api/v2.1/recon/artifacts` — filters: `artifact_type`, `program`,
+  `run_id`, `asset_id`, `since_hours`.
+- `GET /api/v2.1/recon/kill-switch` — current state.
+- `POST /api/v2.1/recon/kill-switch` — body `{ reason? }`; engages the
+  global stop (cancels queued/running runs; engine signals PIDs).
+- `DELETE /api/v2.1/recon/kill-switch` — disengages (audited).
+
 ---
 
 ## Errors
