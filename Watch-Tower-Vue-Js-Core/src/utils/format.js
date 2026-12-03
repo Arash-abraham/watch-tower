@@ -136,6 +136,67 @@ export const JOB_STATUS_CLASSES = {
   CANCELLED: 'border-white/15 bg-white/5 text-gray-500',
 }
 
+// --- Scope & Change Intelligence -------------------------------------------
+
+export const SCOPE_EVENT_LABELS = {
+  SCOPE_RULE_ADDED: 'Rule added',
+  SCOPE_RULE_REMOVED: 'Rule removed',
+  SCOPE_RULE_MODIFIED: 'Rule modified',
+  SCOPE_EXPANDED: 'Scope expanded',
+  SCOPE_RESTRICTED: 'Scope restricted',
+  SCOPE_CATEGORY_CHANGED: 'Category changed',
+  SCOPE_RESTRICTION_CHANGED: 'Restrictions changed',
+  SCOPE_SOURCE_CHANGED: 'Source changed',
+  SCOPE_COLLECTION_FAILED: 'Collection failed',
+  SCOPE_COLLECTION_RECOVERED: 'Collection recovered',
+  SCOPE_CONFLICT_DETECTED: 'Rule conflict',
+  ASSET_SCOPE_RECLASSIFIED: 'Asset reclassified',
+}
+
+export const SCOPE_PRIORITY_CLASSES = {
+  CRITICAL: 'border-red-400/40 bg-red-400/15 text-red-300',
+  HIGH: 'border-orange-400/30 bg-orange-400/10 text-orange-300',
+  MEDIUM: 'border-amber-400/30 bg-amber-400/10 text-amber-300',
+  LOW: 'border-cyan-400/30 bg-cyan-400/10 text-cyan-300',
+  INFO: 'border-white/15 bg-white/5 text-gray-400',
+}
+
+export const SCOPE_IMPACT_CLASSES = {
+  EXPANSION: 'border-emerald-400/30 bg-emerald-400/10 text-emerald-300',
+  RESTRICTION: 'border-red-400/30 bg-red-400/10 text-red-300',
+  NEUTRAL: 'border-white/15 bg-white/5 text-gray-400',
+}
+
+export const SCOPE_RULE_TYPE_LABELS = {
+  EXACT_DOMAIN: 'Exact domain',
+  WILDCARD_DOMAIN: 'Wildcard domain',
+  IP_ADDRESS: 'IP address',
+  CIDR_RANGE: 'CIDR range',
+  URL: 'URL',
+  URL_PATTERN: 'URL pattern',
+  MOBILE_APPLICATION: 'Mobile app',
+  ANDROID_PACKAGE: 'Android package',
+  IOS_APPLICATION: 'iOS application',
+  SOURCE_CODE_REPOSITORY: 'Source repository',
+  OTHER: 'Other',
+}
+
+export const COLLECTION_STATUS_CLASSES = {
+  QUEUED: 'border-white/15 bg-white/5 text-gray-300',
+  RUNNING: 'border-cyan-400/30 bg-cyan-400/10 text-cyan-300',
+  SUCCESS: 'border-emerald-400/30 bg-emerald-400/10 text-emerald-300',
+  UNCHANGED: 'border-white/15 bg-white/5 text-gray-400',
+  FAILED: 'border-red-400/30 bg-red-400/10 text-red-300',
+}
+
+export function scopeEventLabel(type) {
+  return SCOPE_EVENT_LABELS[type] || type
+}
+
+export function scopeRuleTypeLabel(type) {
+  return SCOPE_RULE_TYPE_LABELS[type] || type
+}
+
 export function assetTypeLabel(type) {
   return ASSET_TYPE_LABELS[type] || type
 }

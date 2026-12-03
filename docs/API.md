@@ -336,6 +336,70 @@ honours cancellation between providers.
 
 ---
 
+## Scope & Change Intelligence
+
+Versioned program scope, change events, conservative evaluation and
+impact analysis (see [`SCOPE_INTELLIGENCE.md`](SCOPE_INTELLIGENCE.md)
+for semantics). All scope data is produced by the Python engine; the
+API is read-only except for audited refresh requests, evaluations and
+conflict resolutions.
+
+### Program scope
+
+- `GET /api/v2.1/programs/{id}/scope` (alias `…/scope/current`) —
+  latest immutable snapshot with normalized rules; `include_raw=1`
+  adds the raw provider scope.
+- `GET /api/v2.1/programs/{id}/scope/rules` — paginated rules of the
+  program. Filters: `inclusion`, `rule_type`, `active`, `q`.
+- `GET /api/v2.1/programs/{id}/scope/versions` — version history
+  (lightweight, no rule payload).
+- `GET /api/v2.1/programs/{id}/scope/versions/{v}` — one snapshot.
+- `GET /api/v2.1/programs/{id}/scope/compare?from=1&to=2` — rule-level
+  diff (added/removed/modified, expansion/restriction counts) plus the
+  engine-detected change events for that version pair.
+- `GET /api/v2.1/programs/{id}/scope/impact` — impact reports.
+- `POST /api/v2.1/programs/{id}/scope/refresh` — queue a refresh
+  request for the collector (idempotent; audited; `201` new / `200`
+  already queued).
+
+### Scope changes
+
+- `GET /api/v2.1/scope-changes` — filters: `event_type`, `priority`,
+  `impact`, `program`, `source`, `since`, `q`; `sort=priority` ranks
+  by score.
+- `GET /api/v2.1/scope-changes/statistics` — totals, 24h/7d counters,
+  by type/priority/impact.
+- `GET /api/v2.1/scope-changes/{id}` — one event with its stored
+  `priority_factors`.
+- `GET /api/v2.1/scope-changes/{id}/impact` — the impact report of the
+  event's version pair (may be `null` while queued).
+
+### Evaluation
+
+- `POST /api/v2.1/scope/evaluate` — body `{program_id, asset,
+  asset_type?}`; returns `scope_status`, matching/excluding rule and a
+  human-readable reason. Conservative semantics (wildcard excludes the
+  apex, exact excludes subdomains, ambiguity → `CONFLICT`, no match →
+  `UNKNOWN`). `409` when the program has no snapshot yet.
+- `POST /api/v2.1/scope/evaluate/batch` — `assets: [{asset,
+  asset_type?}, …]`, max 500.
+
+### Collection health, rules, conflicts
+
+- `GET /api/v2.1/scope-collection/jobs` — filters: `status`, `source`,
+  `scope` (`source` | `program` | `refresh_request`), `program`.
+- `GET /api/v2.1/scope-collection/jobs/statistics` — per-source health.
+- `GET /api/v2.1/scope-rules` — cross-program explorer; filters:
+  `inclusion`, `rule_type`, `source`, `program`, `active`, `valid`,
+  `q`; `sort=value|last_seen`.
+- `GET /api/v2.1/scope-rules/statistics` — rule totals by type.
+- `GET /api/v2.1/scope-conflicts` — unresolved by default
+  (`resolved=true` for history).
+- `POST /api/v2.1/scope-conflicts/{id}/resolve` — body `{resolution,
+  actor}`; appends to `scope_audit_logs`; `409` if already resolved.
+
+---
+
 ## Errors
 
 | Status | Meaning |

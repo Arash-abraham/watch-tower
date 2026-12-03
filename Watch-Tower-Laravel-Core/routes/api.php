@@ -8,8 +8,14 @@ use App\Http\Controllers\Api\DiscoveryJobsController;
 use App\Http\Controllers\Api\DnsRecordsController;
 use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\ProgramAssetsController;
+use App\Http\Controllers\Api\ProgramScopeController;
 use App\Http\Controllers\Api\ProgramsController;
 use App\Http\Controllers\Api\RelationshipsController;
+use App\Http\Controllers\Api\ScopeChangesController;
+use App\Http\Controllers\Api\ScopeCollectionJobsController;
+use App\Http\Controllers\Api\ScopeConflictsController;
+use App\Http\Controllers\Api\ScopeEvaluationController;
+use App\Http\Controllers\Api\ScopeRulesController;
 use App\Http\Controllers\Api\StatsController;
 use App\Http\Controllers\Api\SubdomainsController;
 use App\Http\Controllers\Api\TechnologiesController;
@@ -65,4 +71,33 @@ Route::prefix('v2.1')->middleware('throttle:120,1')->group(function () {
     Route::get('certificates/{id}', [CertificatesController::class, 'show']);
     Route::get('dns-records', [DnsRecordsController::class, 'index']);
     Route::get('technologies', [TechnologiesController::class, 'index']);
+
+    // --- Scope & Change Intelligence ---------------------------------------
+    Route::get('programs/{id}/scope/current', [ProgramScopeController::class, 'current']);
+    Route::get('programs/{id}/scope/versions', [ProgramScopeController::class, 'versions']);
+    Route::get('programs/{id}/scope/versions/{versionNumber}', [ProgramScopeController::class, 'version'])
+        ->whereNumber('versionNumber');
+    Route::get('programs/{id}/scope/compare', [ProgramScopeController::class, 'compare']);
+    Route::get('programs/{id}/scope/rules', [ProgramScopeController::class, 'rules']);
+    Route::get('programs/{id}/scope/impact', [ProgramScopeController::class, 'impact']);
+    Route::post('programs/{id}/scope/refresh', [ProgramScopeController::class, 'refresh']);
+    Route::get('programs/{id}/scope', [ProgramScopeController::class, 'current']);
+
+    Route::get('scope-changes/statistics', [ScopeChangesController::class, 'statistics']);
+    Route::get('scope-changes', [ScopeChangesController::class, 'index']);
+    Route::get('scope-changes/{id}', [ScopeChangesController::class, 'show']);
+    Route::get('scope-changes/{id}/impact', [ScopeChangesController::class, 'impact']);
+
+    Route::post('scope/evaluate/batch', [ScopeEvaluationController::class, 'evaluateBatch']);
+    Route::post('scope/evaluate', [ScopeEvaluationController::class, 'evaluate']);
+
+    Route::get('scope-collection/jobs/statistics', [ScopeCollectionJobsController::class, 'statistics']);
+    Route::get('scope-collection/jobs', [ScopeCollectionJobsController::class, 'index']);
+    Route::get('scope-collection/jobs/{id}', [ScopeCollectionJobsController::class, 'show']);
+
+    Route::get('scope-rules/statistics', [ScopeRulesController::class, 'statistics']);
+    Route::get('scope-rules', [ScopeRulesController::class, 'index']);
+
+    Route::get('scope-conflicts', [ScopeConflictsController::class, 'index']);
+    Route::post('scope-conflicts/{id}/resolve', [ScopeConflictsController::class, 'resolve']);
 });

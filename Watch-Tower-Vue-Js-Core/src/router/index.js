@@ -84,6 +84,49 @@ const routes = [
     props: true
   },
   {
+    // Scope & Change Intelligence: dashboard with change statistics.
+    path: '/scope',
+    name: 'scope-overview',
+    component: () => import('../components/Content/ScopeOverviewPage.vue')
+  },
+  {
+    path: '/scope/timeline',
+    name: 'scope-timeline',
+    component: () => import('../components/Content/ScopeTimelinePage.vue')
+  },
+  {
+    path: '/scope/diff',
+    name: 'scope-diff',
+    component: () => import('../components/Content/ScopeDiffPage.vue')
+  },
+  {
+    path: '/scope/rules',
+    name: 'scope-rules',
+    component: () => import('../components/Content/ScopeRulesExplorerPage.vue')
+  },
+  {
+    path: '/scope/conflicts',
+    name: 'scope-conflicts',
+    component: () => import('../components/Content/ScopeConflictsPage.vue')
+  },
+  {
+    path: '/scope/collection',
+    name: 'scope-collection-health',
+    component: () => import('../components/Content/ScopeCollectionHealthPage.vue')
+  },
+  {
+    path: '/scope/changes/:id',
+    name: 'scope-change-detail',
+    component: () => import('../components/Content/ScopeChangeDetailPage.vue'),
+    props: true
+  },
+  {
+    path: '/programs/:id/scope',
+    name: 'program-scope',
+    component: () => import('../components/Content/ProgramScopePage.vue'),
+    props: true
+  },
+  {
     path: '/alerts',
     name: 'alerts',
     component: AlertsPage

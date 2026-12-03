@@ -367,6 +367,32 @@ documentation: [`docs/ASSET_INTELLIGENCE.md`](docs/ASSET_INTELLIGENCE.md).
 
 ---
 
+## Scope & Change Intelligence (Module 02)
+
+The Scope Intelligence Engine versions every program's scope as
+immutable snapshots, detects and classifies changes (expansion /
+restriction / neutral — including semantic changes like
+`api.example.com → *.api.example.com`), scores them with explainable
+priorities, re-evaluates only the affected assets, and reports the
+authorization impact. Failed collections never look like scope
+removals, and `UNKNOWN`/`CONFLICT` are never promoted to in-scope.
+
+```bash
+# runs automatically with every monitor.py sync; manual tools:
+docker compose run --rm collector python scope_intel.py sync
+docker compose run --rm collector python scope_intel.py versions -s hackerone -p example
+docker compose run --rm collector python scope_intel.py compare -s hackerone -p example -a 1 -b 2
+docker compose run --rm collector python scope_intel.py evaluate -s hackerone -p example api.example.com
+docker compose run --rm collector python scope_intel.py conflicts
+```
+
+Dashboard pages live under `/scope` (overview, timeline, diff viewer,
+change detail, rules explorer, conflict center, collection health) and
+`/programs/{id}/scope`. Full documentation:
+[`docs/SCOPE_INTELLIGENCE.md`](docs/SCOPE_INTELLIGENCE.md).
+
+---
+
 ## Tests
 
 ```bash

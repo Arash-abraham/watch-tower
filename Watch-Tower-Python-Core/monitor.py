@@ -196,6 +196,46 @@ def test_notifications() -> int:
     return int(failed)
 
 
+def run_scope_intelligence(source: str, *, failed: bool = False, error: str | None = None):
+    """Module 02: version, diff and score the scope of one source's programs.
+
+    Failures here must never break the main sync; everything is
+    wrapped. A failed source collection is recorded as a health event
+    and NEVER treated as a scope removal.
+    """
+    try:
+        from core.scope_intelligence import impact as scope_impact
+        from core.scope_intelligence.differ import diff_snapshots
+        from core.scope_intelligence.engine import ScopeIntelligenceEngine
+        from database.db import get_db
+
+        database = get_db()
+        engine = ScopeIntelligenceEngine(
+            database,
+            async_impact_threshold=config.SCOPE_ASYNC_IMPACT_THRESHOLD or 2000,
+        )
+        if failed:
+            engine.record_source_failure(source, error or "collection failed")
+            return None
+
+        programs = versions = events = 0
+        for program in database["programs"].find({"source": source}):
+            summary = engine.process_program(program)
+            programs += 1
+            if summary.get("created_version"):
+                versions += 1
+            events += summary.get("events", 0)
+        engine.record_source_success(source, programs=programs)
+        engine.drain_refresh_requests(source=source)
+        scope_impact.run_queued_impacts(database, engine.snapshots, differ=diff_snapshots)
+        if versions or events:
+            log.info("scope intelligence %s: %s new version(s), %s event(s)", source, versions, events)
+        return {"programs": programs, "versions": versions, "events": events}
+    except Exception:  # noqa: BLE001 - scope intel must never break the sync
+        log.exception("scope intelligence failed for %s", source)
+        return None
+
+
 def run_once(sources: list[str], args) -> int:
     failures = 0
     totals = {"inserted": 0, "updated": 0, "deactivated": 0, "changes": 0}
@@ -204,11 +244,15 @@ def run_once(sources: list[str], args) -> int:
         summary = run_source(source, args)
         if summary.get("error"):
             failures += 1
+            if not args.dry_run and not getattr(args, "no_scope_intel", False):
+                run_scope_intelligence(source, failed=True, error=summary.get("error"))
             continue
         totals["inserted"] += summary.get("inserted", 0)
         totals["updated"] += summary.get("updated", 0)
         totals["deactivated"] += summary.get("deactivated", 0)
         totals["changes"] += len(summary.get("changes") or [])
+        if not args.dry_run and not getattr(args, "no_scope_intel", False) and not summary.get("dry_run"):
+            run_scope_intelligence(source)
 
     log.info(
         "run finished: +%s new, ~%s updated, %s deactivated, %s change(s), %s failure(s)",
@@ -220,6 +264,14 @@ def run_once(sources: list[str], args) -> int:
     )
     if not args.no_notify and not args.dry_run:
         failures += deliver_notifications()
+        if not getattr(args, "no_scope_intel", False):
+            try:
+                from core.scope_intelligence import notifications as scope_notifications
+                from database.db import get_db
+
+                scope_notifications.flush_notifications(get_db())
+            except Exception:  # noqa: BLE001 - notification issues must not fail the run
+                log.exception("scope notification digest failed")
     return 1 if failures else 0
 
 
@@ -243,6 +295,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--base-url", default=None, help="override the dataset base URL")
     parser.add_argument("--max-programs", type=int, default=None, help="limit programs per source (debugging)")
     parser.add_argument("--no-notify", action="store_true", help="never send notifications")
+    parser.add_argument("--no-scope-intel", action="store_true", help="skip the scope intelligence pipeline (Module 02)")
     parser.add_argument("--dry-run", action="store_true", help="fetch + normalise only, no database writes")
     parser.add_argument("--log-level", default=None)
     

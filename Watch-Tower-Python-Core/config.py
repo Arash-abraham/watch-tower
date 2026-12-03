@@ -125,6 +125,17 @@ class Config(dict):
                 "ASSET_NOTIFY_COOLDOWN_SECONDS": _get_int("ASSET_NOTIFY_COOLDOWN_SECONDS", 900),
                 "ASSET_INACTIVE_AFTER_MISSES": _get_int("ASSET_INACTIVE_AFTER_MISSES", 3),
                 "ASSET_CERT_EXPIRY_DAYS": _get_int("ASSET_CERT_EXPIRY_DAYS", 30),
+                # --- scope intelligence -------------------------------------
+                "SCOPE_NOTIFY_MIN_PRIORITY": _get(
+                    "SCOPE_NOTIFY_MIN_PRIORITY", "MEDIUM"
+                ),
+                "SCOPE_NOTIFY_MAX_ITEMS": _get_int("SCOPE_NOTIFY_MAX_ITEMS", 30),
+                "SCOPE_NOTIFY_COOLDOWN_SECONDS": _get_int(
+                    "SCOPE_NOTIFY_COOLDOWN_SECONDS", 900
+                ),
+                "SCOPE_ASYNC_IMPACT_THRESHOLD": _get_int(
+                    "SCOPE_ASYNC_IMPACT_THRESHOLD", 2000
+                ),
                 # --- service ------------------------------------------------
                 "API_HOST": _get("API_HOST", "0.0.0.0"),
                 "API_PORT": _get_int("API_PORT", 8080),

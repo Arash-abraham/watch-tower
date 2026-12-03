@@ -101,6 +101,36 @@ export const api = {
   dnsRecords: (params = {}) => request('/dns-records', params),
   technologies: (params = {}) => request('/technologies', params),
 
+  // --- Scope & Change Intelligence ----------------------------------------
+  programScope: (id, params = {}) => request(`/programs/${encodeURIComponent(id)}/scope/current`, params),
+  programScopeRules: (id, params = {}) => request(`/programs/${encodeURIComponent(id)}/scope/rules`, params),
+  programScopeVersions: (id, params = {}) => request(`/programs/${encodeURIComponent(id)}/scope/versions`, params),
+  programScopeVersion: (id, version, params = {}) =>
+    request(`/programs/${encodeURIComponent(id)}/scope/versions/${encodeURIComponent(version)}`, params),
+  programScopeCompare: (id, from, to) =>
+    request(`/programs/${encodeURIComponent(id)}/scope/compare`, { from, to }),
+  programScopeImpact: (id, params = {}) => request(`/programs/${encodeURIComponent(id)}/scope/impact`, params),
+  requestScopeRefresh: (id) =>
+    request(`/programs/${encodeURIComponent(id)}/scope/refresh`, undefined, { method: 'POST' }),
+
+  scopeChanges: (params = {}) => request('/scope-changes', params),
+  scopeChange: (id) => request(`/scope-changes/${encodeURIComponent(id)}`),
+  scopeChangeStatistics: () => request('/scope-changes/statistics'),
+  scopeChangeImpact: (id) => request(`/scope-changes/${encodeURIComponent(id)}/impact`),
+
+  evaluateScope: (payload) => request('/scope/evaluate', undefined, { method: 'POST', body: payload }),
+  evaluateScopeBatch: (payload) => request('/scope/evaluate/batch', undefined, { method: 'POST', body: payload }),
+
+  scopeCollectionJobs: (params = {}) => request('/scope-collection/jobs', params),
+  scopeCollectionJobStatistics: () => request('/scope-collection/jobs/statistics'),
+
+  scopeRules: (params = {}) => request('/scope-rules', params),
+  scopeRuleStatistics: () => request('/scope-rules/statistics'),
+
+  scopeConflicts: (params = {}) => request('/scope-conflicts', params),
+  resolveScopeConflict: (id, payload) =>
+    request(`/scope-conflicts/${encodeURIComponent(id)}/resolve`, undefined, { method: 'POST', body: payload }),
+
   async health() {
     const response = await fetch(`${API_ROOT}/health`, { headers: { Accept: 'application/json' } })
     const body = await response.json().catch(() => ({}))

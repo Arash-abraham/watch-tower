@@ -10,6 +10,7 @@
       >
         <template #actions>
           <RouterLink to="/targets" class="btn-ghost text-xs">← all programs</RouterLink>
+          <RouterLink :to="`/programs/${route.params.id}/scope`" class="btn-ghost text-xs">Scope intelligence</RouterLink>
           <a
             v-if="program?.url"
             :href="program.url"
