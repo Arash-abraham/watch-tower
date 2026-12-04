@@ -1,0 +1,23 @@
+# Finding intelligence — initial Python foundation
+
+**Status: incomplete; not production ready.** This document describes the currently implemented foundation, not the complete Module 7 specification. The repository-specific implementation plan is in [FINDING-IMPLEMENTATION-PLAN.md](FINDING-IMPLEMENTATION-PLAN.md).
+
+`core/findings` provides opt-in Python functions for passive ingestion, exact fingerprinting, restricted metadata evidence, preliminary scoring and limited lifecycle transitions. `integrations.import_recon_artifact(db, id)` explicitly imports existing Module 5 `safe_check_findings` records; it is not scheduled automatically. It references source artifacts, preserving provenance, but the original artifacts may themselves contain sensitive content and must not be exposed without independent access controls. No raw scanner payload is copied into the new collections.
+
+The primary fingerprint uses program, asset, normalized HTTP(S) URL, category, rule ID, parameter, security boundary and a digest of the URL query. Query strings are not stored in plaintext, but their digests are not encryption and can be guessed; access to the database must still be restricted. Without a rule ID the source identity is used so unrelated observations are not merged by category alone. Existing source IDs are idempotent. Finding creation and observation insertion are separate MongoDB writes and do not yet provide transaction-level crash recovery.
+
+The normalizer strips URL credentials by rejecting them, strips query and fragment from stored URLs, and accepts known source types and taxonomy values only. Program-specific scope is evaluated using the existing scope rules. An absent/inactive program, an unevaluable target or missing matching rule yields unknown, not permission. Scanner scope claims are never trusted. Scope evaluation is a historical observation, not an authorization for later activity.
+
+Metadata evidence is restricted to HTTP status codes and header **names**, not header values; free text, bodies, credentials, screenshots and uploads are not accepted through this function. Source identifiers, titles, lifecycle reasons and original source records are not yet covered by a complete redaction/PII policy: do not use with sensitive data. The Module 7 evidence records have no API, encryption or retention enforcement yet; the limited Recon artifact access changes are described below.
+
+Passive confidence uses configurable evidence, reproducibility, source, validation, scope and freshness factors. Its result describes observations only; it never confirms a vulnerability. The lifecycle stores status and history atomically on the finding document, but researcher confirmation, validation, report-ready and later submission states are intentionally blocked until authorized workflows exist. The core performs no network access or active validation.
+
+## Remaining work
+
+Program/user authentication and role-based access, program grants, full evidence redaction and audit/retention, safe researcher confirmation, duplicate relationship review/merge/separation, comprehensive severity and CVSS validation, reporting/export, UI/API, source integrations beyond opt-in Module 5 import, notifications, retention and end-to-end integration with a real MongoDB/Laravel deployment are not implemented. The current functions are internal building blocks, not a supported multi-user service. Tests use mongomock and do not establish production database concurrency or authorization guarantees.
+
+## Subsequent hardening work
+
+Scope checks now additionally reject apparent URL matches with mismatched scheme/port or ambiguous encoded/dot paths, and require path segment boundaries. This is still not an authorization to perform active testing. `severity.assessment` stores an independently selected severity with a rationale; it explicitly rejects CVSS data until a validator/calculator exists. `report.draft` and `report.export` provide in-memory draft rendering for Markdown, escaped HTML and JSON; missing and unverified sections are labeled. These functions do not store reports, enforce user permissions, redact inputs, submit reports, or provide PDF. Markdown consumers must use a safe renderer.
+
+The two Module 5 artifact API routes have newly added Sanctum and per-program grant checks, but the authentication stack, grant administration, those checks and their Laravel tests have not been run in this environment. Other pre-existing APIs remain potentially exposed. Never deploy this as a secure multi-user system until the remaining application-wide authorization and end-to-end tests are complete. See the implementation plan for details.

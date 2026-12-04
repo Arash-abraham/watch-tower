@@ -41,6 +41,7 @@ The scope collector only reads public scope definitions. Optional asset discover
 | REST API: programs, changes, stats, sources, subdomains, health | ✅ |
 | Dashboard: live stats, program browser, alert feed, sources, monitors | ✅ |
 | Subdomain / asset discovery | ✅ opt-in, passive multi-provider discovery for explicit wildcard scopes |
+| Smart recon workflows (Module 05) | ✅ authorized, scope-gated, policy-bounded workflow automation with audit trail, schedules and kill switch |
 | Authentication / multi-tenant workspaces | 🚧 planned |
 
 ---
@@ -271,9 +272,27 @@ Base path: `/api/v2.1` (throttled to 120 requests/minute).
 | `GET` | `/changes` | Alert feed — filters: `q`, `source`, `type`, `program`, `since`, `notified`, `page`, `per_page` |
 | `GET` | `/changes/count` | Totals (all / 24h / 7d / unnotified) |
 | `GET` | `/subdomains` | Historical passive subdomain observations (read-only) |
+| `GET` | `/assets` | Unified asset inventory — filters: `type`, `scope`, `status`, `provider`, `program`, `q`, `sort`, `direction` |
+| `GET` | `/assets/statistics` | Inventory KPIs, type/scope distributions, recent events |
+| `GET` | `/assets/{id}` (+`/history`, `/relationships`, `/observations`, `/technologies`, `/certificates`, `/dns`) | Asset detail sub-resources |
+| `GET` | `/programs/{id}/assets` (+`/statistics`) | Assets of one program |
+| `GET/POST` | `/discovery/jobs` (+`/{id}`, `/{id}/cancel`, `/sources`) | Queue, inspect and cancel passive discovery jobs |
+| `GET` | `/relationships` · `/relationships/graph` | Relationship edges and bounded graph traversal |
+| `GET` | `/asset-events` (+`/statistics`) | Historical asset event stream |
+| `GET` | `/certificates` · `/dns-records` · `/technologies` | Certificate, DNS and technology inventories |
+| `GET/POST` | `/workflows` (+`/{id}`, `/duplicate`, `/enable`, `/disable`, `/validate`, `/preview`, `/execute`, `/statistics`) | Recon workflow catalog and execution enqueue |
+| `GET` | `/workflow-runs` (+`/{id}`, `/steps`, `/artifacts`, `/cancel`, `/pause`, `/resume`) | Recon executions, monitoring and control |
+| `GET/POST/PATCH/DELETE` | `/workflow-schedules` | Recurring recon schedules (atomic Python-side claims) |
+| `GET/PATCH` | `/recon/policy` | Execution & safety policy review (narrowing only; nuclei opt-in is audited) |
+| `GET` | `/recon/tools` · `/recon/tools/health` | Tool adapter availability (last engine snapshot) |
+| `GET` | `/recon/audit-logs` · `/recon/artifacts` | Authorization/execution audit trail and artifact explorer |
+| `GET/POST/DELETE` | `/recon/kill-switch` | Global emergency stop |
+| `GET` | `/recon/overview` · `/recon/statistics` | Recon dashboard cards |
 | `GET` | `/api/health` | API + MongoDB health |
 
-Full request/response reference: [`docs/API.md`](docs/API.md).
+Full request/response reference: [`docs/API.md`](docs/API.md) and
+[`docs/ASSET_INTELLIGENCE.md`](docs/ASSET_INTELLIGENCE.md) and
+[`docs/RECON.md`](docs/RECON.md).
 
 ---
 
@@ -285,9 +304,17 @@ Full request/response reference: [`docs/API.md`](docs/API.md).
 | `changes` | collector | `type` (`program_added`, `scope_added`, `scope_removed`, `out_scope_added`, `out_scope_removed`, `program_removed`, `conflict`), `target`, `source`, `detected_at`, `notified` |
 | `sync_runs` | collector | one document per run with status, duration and counters |
 | `subdomains` | manual discovery | Historical hostname per program; `observations` stores the latest collection time per source |
+| `assets` | asset intelligence engine | Unified inventory, unique on `(asset_type, canonical_value)` with scope status, confidence and provider provenance |
+| `asset_programs` / `asset_observations` / `asset_relationships` | asset intelligence engine | Program associations, append-only observations, relationship graph |
+| `dns_records` / `certificates` / `technologies` | asset intelligence engine | DNS snapshots, certificate inventory (unique fingerprint), technology observations |
+| `discovery_jobs` / `discovery_sources` / `asset_events` | engine + API | Idempotent job queue, provider health, historical event stream |
+| `workflow_definitions` / `workflow_runs` / `workflow_steps` | engine + API | Workflow catalog and execution state (Module 05) |
+| `workflow_artifacts` / `workflow_schedules` | engine + API | Step outputs and recurring schedules (Module 05) |
+| `execution_policies` / `execution_audit_logs` / `recon_tool_registry` / `recon_control` | engine + API | Safety policy, authorization audit trail, tool health, kill switch (Module 05) |
 
 The Python core and the Laravel models share this schema — it is the contract
-between the two services.
+between the two services. The Asset Intelligence schema is documented in
+[`docs/ASSET_INTELLIGENCE.md`](docs/ASSET_INTELLIGENCE.md).
 
 ---
 
@@ -331,15 +358,153 @@ between the two services.
 
 ---
 
+## Asset Intelligence (Module 01)
+
+The Advanced Asset Intelligence Engine adds a unified, historical asset
+inventory on top of scope monitoring: subdomain/certificate discovery,
+DNS/IP/ASN intelligence, scope-aware classification, a relationship
+graph, discovery jobs and notification digests.
+
+```bash
+# provider health, scope ingestion, passive discovery, monitoring, digests
+docker compose run --rm collector python asset_intel.py providers
+docker compose run --rm collector python asset_intel.py ingest-scopes -s hackerone -p example
+docker compose run --rm collector python asset_intel.py discover -s hackerone -p example
+docker compose run --rm collector python asset_intel.py monitor
+docker compose run --rm collector python asset_intel.py notify
+```
+
+Dashboard pages live under `/assets` (overview, inventory, detail,
+graph, DNS, certificates, technologies, discovery jobs). Full
+documentation: [`docs/ASSET_INTELLIGENCE.md`](docs/ASSET_INTELLIGENCE.md).
+
+---
+
+## Scope & Change Intelligence (Module 02)
+
+The Scope Intelligence Engine versions every program's scope as
+immutable snapshots, detects and classifies changes (expansion /
+restriction / neutral — including semantic changes like
+`api.example.com → *.api.example.com`), scores them with explainable
+priorities, re-evaluates only the affected assets, and reports the
+authorization impact. Failed collections never look like scope
+removals, and `UNKNOWN`/`CONFLICT` are never promoted to in-scope.
+
+```bash
+# runs automatically with every monitor.py sync; manual tools:
+docker compose run --rm collector python scope_intel.py sync
+docker compose run --rm collector python scope_intel.py versions -s hackerone -p example
+docker compose run --rm collector python scope_intel.py compare -s hackerone -p example -a 1 -b 2
+docker compose run --rm collector python scope_intel.py evaluate -s hackerone -p example api.example.com
+docker compose run --rm collector python scope_intel.py conflicts
+```
+
+Dashboard pages live under `/scope` (overview, timeline, diff viewer,
+change detail, rules explorer, conflict center, collection health) and
+`/programs/{id}/scope`. Full documentation:
+[`docs/SCOPE_INTELLIGENCE.md`](docs/SCOPE_INTELLIGENCE.md).
+
+---
+
+## Technology & Fingerprint Intelligence (Module 03)
+
+The Technology Intelligence Engine detects which technologies run on
+inventoried assets (web servers, CDNs, CMS, frameworks, JS libraries,
+analytics, hosting, WAFs, …) from passive DNS signals and scope-gated
+active fingerprinting (HTTP headers, HTML content, script assets, TLS
+metadata). Every detection is evidence-backed with a confidence score
+and version precision; changes become an append-only event timeline;
+advisory/end-of-life matching produces conservative **review signals —
+never confirmed vulnerabilities**. Active fetches are SSRF-hardened
+(IP pinning, private-range rejection, redirect re-authorization,
+size/time caps) and only ever touch assets that are `IN_SCOPE` at
+execution time.
+
+```bash
+# runs automatically with every monitor.py cycle; manual tools:
+docker compose run --rm collector python tech_intel.py status
+docker compose run --rm collector python tech_intel.py fingerprint --program <id> --run
+docker compose run --rm collector python tech_intel.py jobs --drain
+docker compose run --rm collector python tech_intel.py exposure --recompute
+docker compose run --rm collector python tech_intel.py advisories --refresh
+docker compose run --rm collector python tech_intel.py signatures --validate
+```
+
+Dashboard pages live under `/technology` (overview, inventory, change
+timeline, exposure review, fingerprint jobs, per-technology detail),
+plus a Technology section on each asset page. Full documentation:
+[`docs/TECHNOLOGY_INTELLIGENCE.md`](docs/TECHNOLOGY_INTELLIGENCE.md).
+
+---
+
+## Smart Change Detection & Risk Prioritization (Module 04)
+
+The Smart Intelligence Engine ingests every event from the asset,
+scope and technology modules (plus platform changes) into one
+canonical, deduplicated event model; flags noise (provider failures,
+formatting-only diffs, confidence drift) without deleting anything;
+correlates related events across assets, programs, relationships and
+time into **intelligence incidents**; and scores each incident with an
+explainable, versioned, reproducible priority (0–100). Incidents have
+a full lifecycle (acknowledge → investigate → resolve/dismiss →
+reopen on new evidence) with audit history, safe scope-respecting
+review recommendations, and feedback that tunes only your personal
+feed — never global scoring. **A score ranks investigation effort; it
+is not exploitability and never grants authorization.**
+
+```bash
+# runs automatically with every monitor.py cycle; manual tools:
+docker compose run --rm collector python smart_intel.py status
+docker compose run --rm collector python smart_intel.py run
+docker compose run --rm collector python smart_intel.py incidents --status open
+docker compose run --rm collector python smart_intel.py show <incident-id>
+docker compose run --rm collector python smart_intel.py digest --hours 24
+```
+
+Dashboard pages live under `/intel` (overview, unified event feed with
+noise/dead-letter views, incident management, incident detail with
+score breakdown and correlation evidence, settings with scoring-model
+transparency). Full documentation:
+[`docs/INTELLIGENCE_ENGINE.md`](docs/INTELLIGENCE_ENGINE.md).
+
+---
+
+## Smart Reconnaissance & Workflow Orchestration (Module 05)
+
+Watch Tower can run **authorized, scope-gated, fully audited reconnaissance
+workflows**: discovery, validation, enrichment and review for assets you are
+explicitly authorized to test. Scope is revalidated immediately before every
+target contact (fail closed), the execution policy and global kill switch are
+enforced independently by the API and the Python engine, nuclei template checks
+are off by default and require reviewed allowlisted templates, and every
+authorization decision lands in `execution_audit_logs`.
+
+```bash
+# runs automatically with every monitor.py cycle; manual tools:
+docker compose run --rm collector python recon.py status
+docker compose run --rm collector python recon.py list
+docker compose run --rm collector python recon.py run http-asset-enrichment --source hackerone --slug example
+docker compose run --rm collector python recon.py runs --status COMPLETED
+docker compose run --rm collector python recon.py kill --reason "emergency stop"
+```
+
+Dashboard pages live under `/recon` (overview, workflow catalog with
+execute/preview, run monitoring with steps and artifacts, schedules, policy &
+kill-switch settings, audit trail). Full documentation:
+[`docs/RECON.md`](docs/RECON.md).
+
+---
+
 ## Tests
 
 ```bash
 cd Watch-Tower-Python-Core
 pip install -r requirements-dev.txt
-python -m unittest discover -s tests -v     # diff, normaliser, sync (mongomock)
+python -m pytest tests/ -q              # recon engine: policy, adapters, validator, engine (mongomock)
+python -m unittest discover -s tests -v     # diff, normaliser, sync, asset intelligence (mongomock)
 
 cd ../Watch-Tower-Vue-Js-Core
-npm ci && npm run build                     # production build check
+npm ci && npm test && npm run build         # vitest + production build check
 
 cd ../Watch-Tower-Laravel-Core
 composer install && php artisan migrate
@@ -372,3 +537,13 @@ detailed audit of the current state.
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+### Program intelligence and strategy
+
+The `/strategy` dashboard brings together program profiles, evidence-backed
+research priority, recommendations, research plans, advisory signals, program
+comparison and scoring weights. The Python collector computes snapshots during
+its normal cycle (disable with `--no-program-intel`). Scores are relative
+research ordering, not vulnerability or payout predictions; scope authorization
+must still be verified. See [API documentation](docs/API.md#program-intelligence-and-strategy-module-06)
+for endpoints, queue behavior and demo limitations.
