@@ -1,0 +1,116 @@
+"""Shared vocabulary for the Scope & Change Intelligence Engine."""
+
+from __future__ import annotations
+
+# ---------------------------------------------------------------------------
+# Rule types
+# ---------------------------------------------------------------------------
+
+RULE_EXACT_DOMAIN = "EXACT_DOMAIN"
+RULE_WILDCARD_DOMAIN = "WILDCARD_DOMAIN"
+RULE_IP_ADDRESS = "IP_ADDRESS"
+RULE_CIDR_RANGE = "CIDR_RANGE"
+RULE_URL = "URL"
+RULE_URL_PATTERN = "URL_PATTERN"
+RULE_MOBILE_APPLICATION = "MOBILE_APPLICATION"
+RULE_ANDROID_PACKAGE = "ANDROID_PACKAGE"
+RULE_IOS_APPLICATION = "IOS_APPLICATION"
+RULE_SOURCE_CODE_REPOSITORY = "SOURCE_CODE_REPOSITORY"
+RULE_OTHER = "OTHER"
+
+RULE_TYPES = (
+    RULE_EXACT_DOMAIN,
+    RULE_WILDCARD_DOMAIN,
+    RULE_IP_ADDRESS,
+    RULE_CIDR_RANGE,
+    RULE_URL,
+    RULE_URL_PATTERN,
+    RULE_MOBILE_APPLICATION,
+    RULE_ANDROID_PACKAGE,
+    RULE_IOS_APPLICATION,
+    RULE_SOURCE_CODE_REPOSITORY,
+    RULE_OTHER,
+)
+
+# ---------------------------------------------------------------------------
+# Scope states (shared with Module 01)
+# ---------------------------------------------------------------------------
+
+SCOPE_IN = "IN_SCOPE"
+SCOPE_OUT = "OUT_OF_SCOPE"
+SCOPE_UNKNOWN = "UNKNOWN"
+SCOPE_CONFLICT = "CONFLICT"
+SCOPE_PENDING = "PENDING_REVIEW"
+SCOPE_STATES = (SCOPE_IN, SCOPE_OUT, SCOPE_UNKNOWN, SCOPE_CONFLICT, SCOPE_PENDING)
+
+INCLUSION_IN = "INCLUDE"
+INCLUSION_OUT = "EXCLUDE"
+
+# ---------------------------------------------------------------------------
+# Change event types
+# ---------------------------------------------------------------------------
+
+EVENT_RULE_ADDED = "SCOPE_RULE_ADDED"
+EVENT_RULE_REMOVED = "SCOPE_RULE_REMOVED"
+EVENT_RULE_MODIFIED = "SCOPE_RULE_MODIFIED"
+EVENT_SCOPE_EXPANDED = "SCOPE_EXPANDED"
+EVENT_SCOPE_RESTRICTED = "SCOPE_RESTRICTED"
+EVENT_CATEGORY_CHANGED = "SCOPE_CATEGORY_CHANGED"
+EVENT_RESTRICTION_CHANGED = "SCOPE_RESTRICTION_CHANGED"
+EVENT_SOURCE_CHANGED = "SCOPE_SOURCE_CHANGED"
+EVENT_COLLECTION_FAILED = "SCOPE_COLLECTION_FAILED"
+EVENT_COLLECTION_RECOVERED = "SCOPE_COLLECTION_RECOVERED"
+EVENT_CONFLICT_DETECTED = "SCOPE_CONFLICT_DETECTED"
+EVENT_ASSET_RECLASSIFIED = "ASSET_SCOPE_RECLASSIFIED"
+
+SCOPE_EVENT_TYPES = (
+    EVENT_RULE_ADDED,
+    EVENT_RULE_REMOVED,
+    EVENT_RULE_MODIFIED,
+    EVENT_SCOPE_EXPANDED,
+    EVENT_SCOPE_RESTRICTED,
+    EVENT_CATEGORY_CHANGED,
+    EVENT_RESTRICTION_CHANGED,
+    EVENT_SOURCE_CHANGED,
+    EVENT_COLLECTION_FAILED,
+    EVENT_COLLECTION_RECOVERED,
+    EVENT_CONFLICT_DETECTED,
+    EVENT_ASSET_RECLASSIFIED,
+)
+
+# ---------------------------------------------------------------------------
+# Priorities
+# ---------------------------------------------------------------------------
+
+PRIORITY_CRITICAL = "CRITICAL"
+PRIORITY_HIGH = "HIGH"
+PRIORITY_MEDIUM = "MEDIUM"
+PRIORITY_LOW = "LOW"
+PRIORITY_INFO = "INFO"
+PRIORITIES = (PRIORITY_CRITICAL, PRIORITY_HIGH, PRIORITY_MEDIUM, PRIORITY_LOW, PRIORITY_INFO)
+
+# ---------------------------------------------------------------------------
+# Semantic impact of one change
+# ---------------------------------------------------------------------------
+
+IMPACT_EXPANSION = "EXPANSION"
+IMPACT_RESTRICTION = "RESTRICTION"
+IMPACT_NEUTRAL = "NEUTRAL"
+IMPACTS = (IMPACT_EXPANSION, IMPACT_RESTRICTION, IMPACT_NEUTRAL)
+
+# ---------------------------------------------------------------------------
+# Collection job statuses
+# ---------------------------------------------------------------------------
+
+COLLECTION_QUEUED = "QUEUED"
+COLLECTION_RUNNING = "RUNNING"
+COLLECTION_SUCCESS = "SUCCESS"
+COLLECTION_UNCHANGED = "UNCHANGED"
+COLLECTION_FAILED = "FAILED"
+COLLECTION_STATUSES = (
+    COLLECTION_QUEUED,
+    COLLECTION_RUNNING,
+    COLLECTION_SUCCESS,
+    COLLECTION_UNCHANGED,
+    COLLECTION_FAILED,
+)

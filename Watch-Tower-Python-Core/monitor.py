@@ -196,6 +196,157 @@ def test_notifications() -> int:
     return int(failed)
 
 
+def run_scope_intelligence(source: str, *, failed: bool = False, error: str | None = None):
+    """Module 02: version, diff and score the scope of one source's programs.
+
+    Failures here must never break the main sync; everything is
+    wrapped. A failed source collection is recorded as a health event
+    and NEVER treated as a scope removal.
+    """
+    try:
+        from core.scope_intelligence import impact as scope_impact
+        from core.scope_intelligence.differ import diff_snapshots
+        from core.scope_intelligence.engine import ScopeIntelligenceEngine
+        from database.db import get_db
+
+        database = get_db()
+        engine = ScopeIntelligenceEngine(
+            database,
+            async_impact_threshold=config.SCOPE_ASYNC_IMPACT_THRESHOLD or 2000,
+        )
+        if failed:
+            engine.record_source_failure(source, error or "collection failed")
+            return None
+
+        programs = versions = events = 0
+        for program in database["programs"].find({"source": source}):
+            summary = engine.process_program(program)
+            programs += 1
+            if summary.get("created_version"):
+                versions += 1
+            events += summary.get("events", 0)
+        engine.record_source_success(source, programs=programs)
+        engine.drain_refresh_requests(source=source)
+        scope_impact.run_queued_impacts(database, engine.snapshots, differ=diff_snapshots)
+        if versions or events:
+            log.info("scope intelligence %s: %s new version(s), %s event(s)", source, versions, events)
+        return {"programs": programs, "versions": versions, "events": events}
+    except Exception:  # noqa: BLE001 - scope intel must never break the sync
+        log.exception("scope intelligence failed for %s", source)
+        return None
+
+
+def run_technology_intelligence():
+    """Module 03: drain queued fingerprint jobs and refresh exposure.
+
+    Passive by default — active HTTP fingerprinting only happens for
+    queued jobs whose targets the Module 02 evaluator confirms as
+    IN_SCOPE at run time. Failures here must never break the sync.
+    """
+    try:
+        from core.technology_intelligence import advisories as tech_advisories
+        from core.technology_intelligence.engine import TechnologyIntelligenceEngine
+        from core.technology_intelligence.jobs import FingerprintJobQueue
+        from database.db import get_db
+
+        database = get_db()
+        engine = TechnologyIntelligenceEngine(database, settings={
+            "confidence_change_threshold": config.TECH_CONFIDENCE_CHANGE_THRESHOLD or 0.15,
+            "removal_miss_threshold": config.TECH_REMOVAL_MISS_THRESHOLD or 3,
+            "fetch_timeout": config.TECH_FETCH_TIMEOUT or 10,
+            "fetch_max_bytes": config.TECH_FETCH_MAX_BYTES or 512000,
+            "fetch_max_redirects": config.TECH_FETCH_MAX_REDIRECTS or 3,
+            "custom_signature_path": config.TECH_SIGNATURE_PATH,
+        })
+        queue = FingerprintJobQueue(
+            database, engine,
+            max_attempts=config.TECH_JOB_MAX_ATTEMPTS or 3,
+            program_asset_limit=config.TECH_PROGRAM_JOB_ASSET_LIMIT or 25,
+            refresh_interval_hours=config.TECH_FINGERPRINT_INTERVAL_HOURS or 24,
+        )
+        stats = queue.drain(limit=config.TECH_JOB_DRAIN_LIMIT or 10)
+        exposure = tech_advisories.recompute_exposure(database)
+        if stats["processed"] or exposure["labeled"]:
+            log.info("technology intelligence: %s job(s) processed, %s observation(s) labeled",
+                     stats["processed"], exposure["labeled"])
+        return {"jobs": stats, "exposure": exposure}
+    except Exception:  # noqa: BLE001 - tech intel must never break the sync
+        log.exception("technology intelligence run failed")
+        return None
+
+
+def run_smart_intelligence():
+    """Module 04: ingest, correlate and score cross-module events.
+
+    Fault-isolated: a failure here never breaks collection or the
+    other intelligence modules.
+    """
+    try:
+        from core.intelligence.engine import SmartIntelligenceEngine
+        from database.db import get_db
+
+        engine = SmartIntelligenceEngine(
+            get_db(),
+            dedup_window_hours=config.INTEL_DEDUP_WINDOW_HOURS,
+            correlation_window_hours=config.INTEL_CORRELATION_WINDOW_HOURS,
+            weights=config.INTEL_WEIGHTS,
+            auto_reopen=config.INTEL_AUTO_REOPEN,
+        )
+        summary = engine.run_cycle()
+        log.info("smart intelligence: %s group(s), incidents %s",
+                 summary.get("groups"), summary.get("incidents"))
+        return summary
+    except Exception:  # noqa: BLE001 - module isolation (same as Modules 02/03)
+        log.exception("smart intelligence run failed")
+        return None
+
+
+def run_program_intelligence():
+    """Module 06: refresh program profiles, opportunities and scores.
+    Fault-isolated like Modules 02-05; performs no target traffic."""
+    try:
+        from core.program_intelligence import engine as program_intel_engine
+        from database.db import get_db
+
+        database = get_db()
+        requests = program_intel_engine.process_sync_requests(database)
+        log.info("program intelligence requests: %s", requests)
+        results = program_intel_engine.sync_all(database)
+        log.info("program intelligence: %s program(s) synced, %s failure(s)",
+                 results.get("synced"), results.get("failed"))
+        return results
+    except Exception:  # noqa: BLE001 - module isolation
+        log.exception("program intelligence run failed")
+        return None
+
+
+def run_recon():
+    """Module 05: enqueue due schedules, recover interrupted runs and
+    execute queued workflow runs. Fault-isolated like Modules 02-04."""
+    try:
+        from core.recon import kill_switch, scheduler
+        from core.recon.engine import WorkflowEngine
+        from database.db import get_db
+
+        database = get_db()
+        engine = WorkflowEngine(database)
+        recovered = engine.recover_interrupted()
+        if recovered.get("requeued") or recovered.get("failed"):
+            log.info("recon recovery: %s requeued, %s failed",
+                     recovered.get("requeued"), recovered.get("failed"))
+        created = scheduler.enqueue_due(database, engine)
+        if created:
+            log.info("recon scheduler: %s run(s) enqueued", len(created))
+        processed = engine.process_queued(limit=1)
+        for run in processed:
+            log.info("recon run %s finished with status %s", run.get("_id"), run.get("status"))
+        return {"scheduled": len(created), "processed": len(processed),
+                "recovered": recovered}
+    except Exception:  # noqa: BLE001 - module isolation
+        log.exception("recon automation run failed")
+        return None
+
+
 def run_once(sources: list[str], args) -> int:
     failures = 0
     totals = {"inserted": 0, "updated": 0, "deactivated": 0, "changes": 0}
@@ -204,11 +355,15 @@ def run_once(sources: list[str], args) -> int:
         summary = run_source(source, args)
         if summary.get("error"):
             failures += 1
+            if not args.dry_run and not getattr(args, "no_scope_intel", False):
+                run_scope_intelligence(source, failed=True, error=summary.get("error"))
             continue
         totals["inserted"] += summary.get("inserted", 0)
         totals["updated"] += summary.get("updated", 0)
         totals["deactivated"] += summary.get("deactivated", 0)
         totals["changes"] += len(summary.get("changes") or [])
+        if not args.dry_run and not getattr(args, "no_scope_intel", False) and not summary.get("dry_run"):
+            run_scope_intelligence(source)
 
     log.info(
         "run finished: +%s new, ~%s updated, %s deactivated, %s change(s), %s failure(s)",
@@ -218,8 +373,53 @@ def run_once(sources: list[str], args) -> int:
         totals["changes"],
         failures,
     )
+    if not args.dry_run and not getattr(args, "no_tech_intel", False):
+        run_technology_intelligence()
+    if not args.dry_run and not getattr(args, "no_smart_intel", False):
+        run_smart_intelligence()
+    if not args.dry_run and not getattr(args, "no_recon", False):
+        run_recon()
+    if not args.dry_run and not getattr(args, "no_program_intel", False):
+        run_program_intelligence()
     if not args.no_notify and not args.dry_run:
         failures += deliver_notifications()
+        if not getattr(args, "no_scope_intel", False):
+            try:
+                from core.scope_intelligence import notifications as scope_notifications
+                from database.db import get_db
+
+                scope_notifications.flush_notifications(get_db())
+            except Exception:  # noqa: BLE001 - notification issues must not fail the run
+                log.exception("scope notification digest failed")
+        if not getattr(args, "no_tech_intel", False):
+            try:
+                from core.technology_intelligence import notifications as tech_notifications
+                from database.db import get_db
+
+                tech_notifications.send_digest(get_db())
+            except Exception:  # noqa: BLE001 - notification issues must not fail the run
+                log.exception("technology notification digest failed")
+        if not getattr(args, "no_smart_intel", False):
+            try:
+                from core.intelligence import notifications as intel_notifications
+                from database.db import get_db
+
+                intel_notifications.send_digest(
+                    get_db(),
+                    min_priority=config.INTEL_NOTIFY_MIN_PRIORITY,
+                    max_items=config.INTEL_NOTIFY_MAX_ITEMS,
+                    cooldown_seconds=config.INTEL_NOTIFY_COOLDOWN_SECONDS,
+                )
+            except Exception:  # noqa: BLE001 - notification issues must not fail the run
+                log.exception("intelligence notification digest failed")
+        if not getattr(args, "no_program_intel", False):
+            try:
+                from core.program_intelligence import notifications as pi_notifications
+                from database.db import get_db
+
+                pi_notifications.send_digest(get_db())
+            except Exception:  # noqa: BLE001 - notification issues must not fail the run
+                log.exception("program intelligence notification digest failed")
     return 1 if failures else 0
 
 
@@ -243,6 +443,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--base-url", default=None, help="override the dataset base URL")
     parser.add_argument("--max-programs", type=int, default=None, help="limit programs per source (debugging)")
     parser.add_argument("--no-notify", action="store_true", help="never send notifications")
+    parser.add_argument("--no-scope-intel", action="store_true", help="skip the scope intelligence pipeline (Module 02)")
+    parser.add_argument("--no-tech-intel", action="store_true", help="skip the technology intelligence pipeline (Module 03)")
+    parser.add_argument("--no-smart-intel", action="store_true", help="skip the smart intelligence pipeline (Module 04)")
+    parser.add_argument("--no-recon", action="store_true", help="skip the recon automation pipeline (Module 05)")
+    parser.add_argument("--no-program-intel", action="store_true", help="skip the program intelligence pipeline (Module 06)")
     parser.add_argument("--dry-run", action="store_true", help="fetch + normalise only, no database writes")
     parser.add_argument("--log-level", default=None)
     

@@ -30,6 +30,13 @@ def _get_int(name: str, default: int) -> int:
         return default
 
 
+def _get_float(name: str, default: float) -> float:
+    try:
+        return float(str(_get(name, str(default))).strip())
+    except (TypeError, ValueError):
+        return default
+
+
 def _get_bool(name: str, default: bool = False) -> bool:
     raw = _get(name)
     if raw is None:
@@ -108,6 +115,87 @@ class Config(dict):
                 "DISCORD_WEBHOOK_URL": _get("DISCORD_WEBHOOK_URL"),
                 "NOTIFY_ON_FIRST_SEEN": _get_bool("NOTIFY_ON_FIRST_SEEN", True),
                 "NOTIFY_MAX_ITEMS": _get_int("NOTIFY_MAX_ITEMS", 40),
+                # --- asset intelligence -------------------------------------
+                "ASSET_NOTIFY_EVENTS": _get_list(
+                    "ASSET_NOTIFY_EVENTS",
+                    [
+                        "asset_discovered",
+                        "dns_record_added",
+                        "dns_record_removed",
+                        "certificate_discovered",
+                        "certificate_expiring",
+                        "technology_changed",
+                        "scope_classification_changed",
+                    ],
+                ),
+                "ASSET_NOTIFY_MAX_ITEMS": _get_int("ASSET_NOTIFY_MAX_ITEMS", 30),
+                "ASSET_NOTIFY_COOLDOWN_SECONDS": _get_int("ASSET_NOTIFY_COOLDOWN_SECONDS", 900),
+                "ASSET_INACTIVE_AFTER_MISSES": _get_int("ASSET_INACTIVE_AFTER_MISSES", 3),
+                "ASSET_CERT_EXPIRY_DAYS": _get_int("ASSET_CERT_EXPIRY_DAYS", 30),
+                # --- scope intelligence -------------------------------------
+                "SCOPE_NOTIFY_MIN_PRIORITY": _get(
+                    "SCOPE_NOTIFY_MIN_PRIORITY", "MEDIUM"
+                ),
+                "SCOPE_NOTIFY_MAX_ITEMS": _get_int("SCOPE_NOTIFY_MAX_ITEMS", 30),
+                "SCOPE_NOTIFY_COOLDOWN_SECONDS": _get_int(
+                    "SCOPE_NOTIFY_COOLDOWN_SECONDS", 900
+                ),
+                "SCOPE_ASYNC_IMPACT_THRESHOLD": _get_int(
+                    "SCOPE_ASYNC_IMPACT_THRESHOLD", 2000
+                ),
+                # --- technology intelligence --------------------------------
+                "TECH_NOTIFY_MIN_PRIORITY": _get("TECH_NOTIFY_MIN_PRIORITY", "MEDIUM"),
+                "TECH_NOTIFY_MAX_ITEMS": _get_int("TECH_NOTIFY_MAX_ITEMS", 30),
+                "TECH_NOTIFY_COOLDOWN_SECONDS": _get_int(
+                    "TECH_NOTIFY_COOLDOWN_SECONDS", 900
+                ),
+                "TECH_NOTIFY_MUTED_PROGRAMS": _get_list(
+                    "TECH_NOTIFY_MUTED_PROGRAMS", []
+                ),
+                "TECH_REMOVAL_MISS_THRESHOLD": _get_int(
+                    "TECH_REMOVAL_MISS_THRESHOLD", 3
+                ),
+                "TECH_CONFIDENCE_CHANGE_THRESHOLD": _get_float(
+                    "TECH_CONFIDENCE_CHANGE_THRESHOLD", 0.15
+                ),
+                "TECH_FETCH_TIMEOUT": _get_int("TECH_FETCH_TIMEOUT", 10),
+                "TECH_FETCH_MAX_BYTES": _get_int("TECH_FETCH_MAX_BYTES", 512000),
+                "TECH_FETCH_MAX_REDIRECTS": _get_int("TECH_FETCH_MAX_REDIRECTS", 3),
+                "TECH_FINGERPRINT_INTERVAL_HOURS": _get_int(
+                    "TECH_FINGERPRINT_INTERVAL_HOURS", 24
+                ),
+                "TECH_JOB_MAX_ATTEMPTS": _get_int("TECH_JOB_MAX_ATTEMPTS", 3),
+                "TECH_JOB_DRAIN_LIMIT": _get_int("TECH_JOB_DRAIN_LIMIT", 10),
+                "TECH_PROGRAM_JOB_ASSET_LIMIT": _get_int(
+                    "TECH_PROGRAM_JOB_ASSET_LIMIT", 25
+                ),
+                "TECH_SIGNATURE_PATH": _get("TECH_SIGNATURE_PATH"),
+                "TECH_ADVISORY_SOURCES": _get_list(
+                    "TECH_ADVISORY_SOURCES", ["osv", "ghsa"]
+                ),
+                # --- smart intelligence (Module 04) -------------------------
+                "INTEL_DEDUP_WINDOW_HOURS": _get_int("INTEL_DEDUP_WINDOW_HOURS", 24),
+                "INTEL_CORRELATION_WINDOW_HOURS": _get_int(
+                    "INTEL_CORRELATION_WINDOW_HOURS", 48
+                ),
+                "INTEL_AUTO_REOPEN": _get_bool("INTEL_AUTO_REOPEN", True),
+                "INTEL_NOTIFY_MIN_PRIORITY": _get("INTEL_NOTIFY_MIN_PRIORITY", "HIGH"),
+                "INTEL_NOTIFY_MAX_ITEMS": _get_int("INTEL_NOTIFY_MAX_ITEMS", 20),
+                "INTEL_NOTIFY_COOLDOWN_SECONDS": _get_int(
+                    "INTEL_NOTIFY_COOLDOWN_SECONDS", 900
+                ),
+                "INTEL_WEIGHTS": {
+                    "scope_expansion": _get_int("INTEL_WEIGHT_SCOPE_EXPANSION", 20),
+                    "new_asset_significance": _get_int("INTEL_WEIGHT_NEW_ASSET", 15),
+                    "technology_change": _get_int("INTEL_WEIGHT_TECH_CHANGE", 15),
+                    "advisory_relevance": _get_int("INTEL_WEIGHT_ADVISORY", 15),
+                    "infrastructure_change": _get_int(
+                        "INTEL_WEIGHT_INFRASTRUCTURE", 10
+                    ),
+                    "affected_assets": _get_int("INTEL_WEIGHT_AFFECTED_ASSETS", 10),
+                    "observation_confidence": _get_int("INTEL_WEIGHT_CONFIDENCE", 10),
+                    "program_context": _get_int("INTEL_WEIGHT_PROGRAM_CONTEXT", 5),
+                },
                 # --- service ------------------------------------------------
                 "API_HOST": _get("API_HOST", "0.0.0.0"),
                 "API_PORT": _get_int("API_PORT", 8080),

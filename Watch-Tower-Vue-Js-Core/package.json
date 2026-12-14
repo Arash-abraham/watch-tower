@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "mock-api": "node scripts/mock-api.mjs"
+    "mock-api": "node scripts/mock-api.mjs",
+    "test": "vitest run"
   },
   "dependencies": {
     "vue": "^3.5.32",
@@ -15,10 +16,13 @@
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^6.0.6",
+    "@vue/test-utils": "^2.6.0",
     "autoprefixer": "^10.5.0",
+    "happy-dom": "^21.0.4",
     "postcss": "^8.5.14",
     "tailwindcss": "^3.4.19",
-    "vite": "^8.0.8"
+    "vite": "^8.0.8",
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": "^20.19.0 || >=22.12.0"

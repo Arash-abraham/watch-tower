@@ -126,12 +126,20 @@ const navItems = [
   { label: 'Dashboard', route: '/dashboard' },
   { label: 'Apps', route: '/apps' },
   { label: 'Targets', route: '/targets' },
+  { label: 'Assets', route: '/assets' },
+  { label: 'Scope', route: '/scope' },
+  { label: 'Technology', route: '/technology' },
+  { label: 'Intel', route: '/intel' },
+  { label: 'Recon', route: '/recon' },
+  { label: 'Strategy', route: '/strategy' },
   { label: 'Monitors', route: '/monitors' },
   { label: 'Alerts', route: '/alerts' },
   { label: 'Setting', route: '/setting' },
 ]
 
-const isActive = (path) => route.path === path
+const isActive = (path) => (path === '/'
+  ? route.path === '/'
+  : route.path === path || route.path.startsWith(`${path}/`))
 
 function closeMobile() {
   mobileOpen.value = false

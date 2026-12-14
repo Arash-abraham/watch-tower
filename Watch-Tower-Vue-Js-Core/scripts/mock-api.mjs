@@ -38,6 +38,7 @@ const NOW = Date.now()
 const HOUR = 3600_000
 const DAY = 24 * HOUR
 const iso = (ms) => new Date(ms).toISOString()
+const hashCode = (s) => { let h = 0; for (let i = 0; i < s.length; i += 1) { h = (Math.imul(31, h) + s.charCodeAt(i)) | 0 } return h }
 
 /* ── dataset ─────────────────────────────────────────────────────── */
 const NAMES = [
@@ -231,6 +232,220 @@ const syncRuns = SOURCES.map((source, i) => ({
   error: null,
 }))
 
+
+/* ── Module 06 demo dataset (deterministic) ─────────────────────────── */
+const PI_FACTORS = [
+  ['new_asset_scope', 'New scope assets', 15],
+  ['attack_surface', 'Attack surface', 15],
+  ['technology_intelligence', 'Technology intelligence', 15],
+  ['historical_change', 'Historical change', 15],
+  ['coverage_gap', 'Coverage gap', 15],
+  ['reward_attractiveness', 'Reward attractiveness', 10],
+  ['policy_compatibility', 'Policy compatibility', 5],
+  ['freshness_confidence', 'Freshness & confidence', 10],
+]
+const demoPrograms = programs
+
+const piScores = new Map()
+const piRecommendations = []
+const piBreakdown = (seed) => PI_FACTORS.map(([factor, label, weight], i) => {
+  const raw = Math.min(1, Math.max(0, ((seed + i * 37) % 100) / 100 * 0.9 + 0.05))
+  return { factor, weight, raw: Number(raw.toFixed(2)), points: Number((raw * weight).toFixed(1)),
+    confidence: Number((0.55 + raw * 0.4).toFixed(2)), missing: raw < 0.15, stale: false,
+    detail: '', increased: [], decreased: [] }
+})
+const piTotal = (bd) => Number(bd.reduce((sum, f) => sum + f.points, 0).toFixed(1))
+const piBand = (total) => total >= 75 ? 'CRITICAL_RESEARCH_PRIORITY'
+  : total >= 60 ? 'HIGH_RESEARCH_PRIORITY'
+  : total >= 40 ? 'MEDIUM_RESEARCH_PRIORITY'
+  : total >= 20 ? 'LOW_RESEARCH_PRIORITY' : 'INSUFFICIENT_INTELLIGENCE'
+
+demoPrograms.forEach((program, i) => {
+  const breakdown = piBreakdown(i * 17 + 5)
+  const total = piTotal(breakdown)
+  const authorized = i % 7 !== 6
+  const doc = {
+    program_id: program.id,
+    total: authorized ? total : 0,
+    category: authorized ? piBand(total) : 'INSUFFICIENT_INTELLIGENCE',
+    confidence: authorized ? Number((0.6 + (i % 5) * 0.08).toFixed(2)) : 0,
+    gate: authorized
+      ? { status: 'ELIGIBLE', reason: 'stored scope authorization (module02)' }
+      : { status: 'INELIGIBLE', reason: 'asset scope authorization is UNKNOWN — research priority cannot be assigned to unauthorized scope' },
+    breakdown,
+    missing_info: breakdown.filter((f) => f.missing).map((f) => f.factor),
+    increased: [], decreased: [],
+    weights: Object.fromEntries(PI_FACTORS.map(([f, , w]) => [f, w])),
+    computed_at: iso(NOW - i * 6 * HOUR),
+  }
+  piScores.set(program.id, doc)
+})
+
+const REC_DEMO_TITLES = [
+  ['NEW_SCOPE', 'New in-scope asset added: *.demo.example.com'],
+  ['TECHNOLOGY_CHANGE', 'Technology change detected: edge CDN signature drift'],
+  ['COVERAGE_GAP', 'In-scope assets with no stored observations'],
+  ['API_RESEARCH_OPPORTUNITY', 'API endpoint family exposed in in-scope URL'],
+  ['NEW_APPLICATION_SURFACE', 'New application surface observed (auth portal)'],
+  ['PROGRAM_POLICY_CHANGE', 'Program policy updated: reward range changed'],
+]
+for (let i = 0; i < 24; i += 1) {
+  const program = demoPrograms[i % demoPrograms.length]
+  const [category, title] = REC_DEMO_TITLES[i % REC_DEMO_TITLES.length]
+  const score = piScores.get(program.id)
+  piRecommendations.push({
+    id: hexId(5000 + i),
+    program_id: program.id,
+    asset_id: null,
+    category,
+    title,
+    explanation: 'Deterministic demo recommendation generated from the demo dataset. A real deployment surfaces this from stored scope, technology and coverage analysis.',
+    recommended_next_action: 'Review the evidence chain; confirm scope authorization; decide accept or dismiss.',
+    evidence: [
+      { source: 'demo-provider-dataset', detail: 'synced program dataset diff' },
+      { source: 'demo-coverage-analysis', detail: '1 in-scope asset without stored observations' },
+    ],
+    authorization: i % 5 === 4 ? 'UNKNOWN' : 'IN_SCOPE',
+    priority_score: Number((score?.total ?? 40) - (i % 3) * 6).toFixed(1),
+    confidence: Number((0.5 + (i % 4) * 0.12).toFixed(2)),
+    gate: { status: 'ELIGIBLE', reason: 'demo' },
+    status: ['OPEN', 'OPEN', 'OPEN', 'ACCEPTED', 'DISMISSED'][i % 5],
+    seen_count: (i % 3) + 1,
+    created_at: iso(NOW - (i + 1) * 9 * HOUR),
+    updated_at: iso(NOW - i * 5 * HOUR),
+    expires_at: iso(NOW + 14 * DAY),
+    last_seen: iso(NOW - i * 3 * HOUR),
+    reviewed_by: i % 5 === 3 ? 'demo-admin' : null,
+    reviewed_at: i % 5 === 3 ? iso(NOW - 2 * HOUR) : null,
+    lifecycle: [],
+  })
+}
+
+const piPlans = Array.from({ length: 6 }, (_, i) => {
+  const program = demoPrograms[(i * 3) % demoPrograms.length]
+  const score = piScores.get(program.id)
+  const status = ['DRAFT', 'READY', 'IN_PROGRESS', 'PAUSED', 'COMPLETED', 'ARCHIVED'][i]
+  return {
+    id: hexId(6000 + i),
+    program_id: program.id,
+    title: ['Triage new scope', 'Coverage sprint', 'API surface review'][i % 3] + ` — ${program.slug}`,
+    objective: 'Verify the highest-signal lead from stored program intelligence against authorized scope only.',
+    asset_ids: [],
+    recommendation_ids: [piRecommendations[i % piRecommendations.length].id],
+    evidence: [{ source: 'demo-provider-dataset', detail: 'linked from demo recommendation' }],
+    technologies: ['nginx'],
+    suggested_workflows: [],
+    manual_review_areas: ['Confirm authorization before testing'],
+    priority_score: score?.total ?? 40,
+    confidence: score?.confidence ?? 0.6,
+    permissions: { program_level: true, asset_count: 0, by_scope_status: { IN_SCOPE: 0, OUT_OF_SCOPE: 0, UNKNOWN: 0, OTHER: 0 }, all_assets_authorized: true, authorization_source: 'module02-scope-intelligence', note: 'program-level plan; authorization re-checked at READY' },
+    status,
+    owner: i % 2 === 0 ? 'demo-admin' : 'collector',
+    created_at: iso(NOW - (i + 2) * 2 * DAY),
+    updated_at: iso(NOW - i * 12 * HOUR),
+    completed_at: status === 'COMPLETED' ? iso(NOW - 6 * HOUR) : null,
+    history: [{ from: null, to: status, actor: 'demo-admin', at: iso(NOW - i * 12 * HOUR), note: 'demo' }],
+  }
+})
+
+const piAdvisories = Array.from({ length: 14 }, (_, i) => ({
+  id: hexId(7000 + i),
+  cve_id: `CVE-2026-${String(41000 + i * 137).slice(-5)}`,
+  source: i % 3 === 0 ? 'cisa-kev' : 'nvd',
+  source_url: `https://nvd.nist.gov/vuln/detail/CVE-2026-${String(41000 + i * 137).slice(-5)}`,
+  vendor_project: ['nginx', 'jenkins', 'gitlab', 'grafana'][i % 4],
+  product: ['nginx', 'jenkins', 'gitlab', 'grafana'][i % 4],
+  vulnerability_name: 'Demo advisory record (public feed fact)',
+  summary: 'Deterministic demo advisory. A real deployment stores this from CISA KEV / NVD with full provenance; applicability must be established from version evidence.',
+  severity: ['CRITICAL', 'HIGH', 'MEDIUM'][i % 3],
+  kev_listed: i % 3 === 0,
+  date_added: i % 3 === 0 ? iso(NOW - (i + 1) * 30 * DAY) : null,
+  required_action: i % 3 === 0 ? 'Apply vendor remediation per vendor instructions.' : null,
+  known_ransomware_use: i % 5 === 0 ? 'Known' : 'Unknown',
+  affected: [{ introduced: '0', fixed: null, product: ['nginx', 'jenkins', 'gitlab', 'grafana'][i % 4] }],
+  published_at: iso(NOW - (i + 3) * 14 * DAY),
+  retrieved_at: iso(NOW - i * 8 * HOUR),
+  created_at: iso(NOW - i * 8 * HOUR),
+}))
+
+const piComparisons = []
+let piComparisonSequence = 0
+const piSettings = {
+  settings_id: 'default',
+  weights: Object.fromEntries(PI_FACTORS.map(([f, , w]) => [f, w])),
+  previous_weights: null,
+  updated_at: null,
+  updated_by: null,
+}
+
+const piProfile = (program) => ({
+  program_id: program.id,
+  source: program.source,
+  slug: program.slug,
+  program_name: program.name,
+  organization: program.name,
+  program_url: program.url,
+  status: program.active ? 'open' : 'closed',
+  active: program.active,
+  visibility: 'public',
+  min_bounty: program.meta?.min_bounty ?? null,
+  max_bounty: program.meta?.max_payout ?? null,
+  currency: program.meta?.currency ?? 'USD',
+  offers_bounties: program.meta?.offers_bounties ?? false,
+  managed: program.meta?.managed ?? false,
+  reward: { offers_bounties: program.meta?.offers_bounties ?? false, max_advertised_bounty: program.meta?.max_payout ?? null, currency: program.meta?.currency ?? 'USD' },
+  policy: { offers_bounties: program.meta?.offers_bounties ?? false, safe_harbor: true, managed: program.meta?.managed ?? false, allows_disclosure: program.meta?.allows_disclosure ?? true },
+  asset_type_counts: { url: 4, wildcard: 2 },
+  scope_summary: { scopes: program.scopes.length, out_scopes: program.out_of_scope.length, asset_types: ['url', 'wildcard'] },
+  conflicts: program.conflicts,
+  data_quality: 'demo',
+  first_seen_at: program.first_seen_at,
+  last_synced_at: program.last_synced_at,
+  updated_at: iso(NOW - 3 * HOUR),
+  analysis: {
+    coverage: { total_in_scope_entries: program.scopes.length, covered_entries: Math.floor(program.scopes.length / 2), coverage_pct: 0.5, gap_count: Math.ceil(program.scopes.length / 2), scan_state: 'NOT_YET_SCANNED' },
+    scope_analysis: { total_in_scope_entries: program.scopes.length, new_entries_30d: 3, asset_types: ['url', 'wildcard'] },
+    technology_analysis: { unique_technologies: 6, findings: [] },
+    asset_analysis: { observed_assets: Math.floor(program.scopes.length / 2) },
+    activity: { changes_30d: 5 },
+  },
+  analysis_computed_at: iso(NOW - 3 * HOUR),
+})
+
+function piOverview() {
+  const byCategory = {}
+  piRecommendations.filter((r) => r.status === 'OPEN').forEach((r) => {
+    byCategory[r.category] = (byCategory[r.category] || 0) + 1
+  })
+  const top = [...piScores.values()]
+    .map((score) => {
+      const program = demoPrograms.find((p) => p.id === score.program_id)
+      return { program_id: score.program_id, program_name: program?.name ?? score.program_id,
+        source: program?.source, slug: program?.slug,
+        total: score.total, category: score.category, confidence: score.confidence,
+        computed_at: score.computed_at }
+    })
+    .sort((a, b) => b.total - a.total)
+    .slice(0, 5)
+  return {
+    profiles: demoPrograms.length,
+    recommendation_summary: {
+      open: piRecommendations.filter((r) => r.status === 'OPEN').length,
+      accepted: piRecommendations.filter((r) => r.status === 'ACCEPTED').length,
+      by_category: byCategory,
+    },
+    active_plans: piPlans.filter((p) => ['DRAFT', 'READY', 'IN_PROGRESS', 'PAUSED'].includes(p.status)).length,
+    completed_plans: piPlans.filter((p) => p.status === 'COMPLETED').length,
+    advisories_tracked: piAdvisories.length,
+    kev_advisories: piAdvisories.filter((a) => a.kev_listed).length,
+    top_priority_programs: top,
+  }
+}
+
+function findDemoProgram(id) {
+  return demoPrograms.find((p) => p.id === id || p.slug === id) || null
+}
+
 /* ── helpers ─────────────────────────────────────────────────────── */
 function paginate(items, url, defaultPerPage = 15) {
   const perPage = Math.min(Math.max(parseInt(url.searchParams.get('per_page') || defaultPerPage, 10) || defaultPerPage, 1), 100)
@@ -347,9 +562,197 @@ const server = http.createServer((req, res) => {
     res.end(json)
   }
 
+  const readJsonBody = () => new Promise((resolve) => {
+    let raw = ''
+    req.on('data', (chunk) => { raw += chunk })
+    req.on('end', () => {
+      try { resolve(raw ? JSON.parse(raw) : {}) } catch { resolve({}) }
+    })
+    req.on('error', () => resolve({}))
+  })
+
   // Small delay so loading states are visible, like a real network.
-  setTimeout(() => {
-    if (req.method !== 'GET') return send(405, { message: 'The demo API is read-only.' })
+  setTimeout(async () => {
+    const isGet = req.method === 'GET'
+
+    /* ── Module 06 demo routes (deterministic; actions mutate memory only) ── */
+    if (path === `${API}/program-intelligence/overview` && isGet) {
+      return send(200, { data: piOverview() })
+    }
+    if (path === `${API}/program-intelligence/programs` && isGet) {
+      let rows = demoPrograms.map((p) => piProfile(p))
+      const source = url.searchParams.get('source')
+      const q = (url.searchParams.get('q') || '').trim().toLowerCase()
+      const active = url.searchParams.get('active')
+      if (source) rows = rows.filter((r) => r.source === source)
+      if (active === 'true' || active === 'false') rows = rows.filter((r) => String(r.active) === active)
+      if (q) rows = rows.filter((r) => `${r.program_name} ${r.slug}`.toLowerCase().includes(q))
+      rows.sort((a, b) => String(a.program_name).localeCompare(String(b.program_name)))
+      const paged = paginate(rows, url, 15)
+      return send(200, paged)
+    }
+    const piMatch = path.match(new RegExp(`^${API}/program-intelligence/programs/([^/]+)(/(priority|coverage|sync))?$`))
+    if (piMatch) {
+      const id = decodeURIComponent(piMatch[1])
+      const suffix = piMatch[3]
+      const program = findDemoProgram(id)
+      if (!program) return send(404, { message: 'Program not found.' })
+      if (!suffix && isGet) {
+        return send(200, { data: { profile: piProfile(program), analysis: piProfile(program).analysis, analysis_computed_at: piProfile(program).analysis_computed_at } })
+      }
+      if (suffix === 'coverage' && isGet) {
+        const profile = piProfile(program)
+        return send(200, { data: { program_id: program.id, available: true, coverage: profile.analysis.coverage, computed_at: profile.analysis_computed_at } })
+      }
+      if (suffix === 'priority' && isGet) {
+        const score = piScores.get(program.id)
+        return send(200, { data: score ?? null, message: score ? undefined : 'No priority score yet.' })
+      }
+      if (suffix === 'sync' && req.method === 'POST') {
+        return send(202, { data: { status: 'QUEUED' }, message: 'Sync queued; the collector computes profiles on its next pass. (demo)' })
+      }
+      return send(405, { message: 'Unsupported demo route.' })
+    }
+    if (path === `${API}/program-intelligence/priorities` && isGet) {
+      const items = [...piScores.values()].sort((a, b) => b.total - a.total).map((s) => ({
+        ...s, id: hexId(Math.abs(hashCode(s.program_id)) % 100000 + 8000),
+      }))
+      return send(200, { data: items, meta: { current_page: 1, per_page: items.length, total: items.length, disclaimer: 'Research priority is a relative ranking from public evidence.' } })
+    }
+    if (path === `${API}/program-intelligence/asset-priorities` && isGet) {
+      return send(200, { data: [], meta: { current_page: 1, per_page: 25, total: 0, last_page: 1, disclaimer: 'Asset research priority is relative research ordering.' } })
+    }
+    if (path === `${API}/recommendations` && isGet) {
+      let rows = [...piRecommendations]
+      const status = url.searchParams.get('status')
+      const category = url.searchParams.get('category')
+      const programId = url.searchParams.get('program_id')
+      const minPriority = parseFloat(url.searchParams.get('min_priority') || '0')
+      if (status) rows = rows.filter((r) => r.status === status)
+      if (category) rows = rows.filter((r) => r.category === category)
+      if (programId) rows = rows.filter((r) => r.program_id === programId)
+      if (minPriority) rows = rows.filter((r) => Number(r.priority_score) >= minPriority)
+      rows.sort((a, b) => Number(b.priority_score) - Number(a.priority_score))
+      return send(200, paginate(rows, url, 25))
+    }
+    const recMatch = path.match(new RegExp(`^${API}/recommendations/([^/]+)(/(accept|dismiss|reassess|convert-to-plan))?$`))
+    if (recMatch) {
+      const id = decodeURIComponent(recMatch[1])
+      const action = recMatch[3]
+      const rec = piRecommendations.find((r) => r.id === id)
+      if (!rec) return send(404, { message: 'Recommendation not found.' })
+      if (!action && isGet) return send(200, { data: rec })
+      if (action === 'accept' && req.method === 'POST') { rec.status = 'ACCEPTED'; rec.reviewed_by = 'demo'; return send(200, { data: rec }) }
+      if (action === 'dismiss' && req.method === 'POST') { rec.status = 'DISMISSED'; rec.reviewed_by = 'demo'; return send(200, { data: rec }) }
+      if (action === 'reassess' && req.method === 'POST') { rec.status = 'OPEN'; rec.reviewed_by = null; return send(200, { data: rec }) }
+      if (action === 'convert-to-plan' && req.method === 'POST') {
+        rec.status = 'CONVERTED_TO_PLAN'
+        const plan = { ...piPlans[0], id: hexId(8600 + piPlans.length), recommendation_ids: [rec.id], program_id: rec.program_id, title: `Plan: ${rec.title.slice(0, 80)}`, status: 'DRAFT' }
+        piPlans.push(plan)
+        return send(201, { data: { plan_id: plan.id, recommendation: rec } })
+      }
+      return send(405, { message: 'Unsupported demo action.' })
+    }
+    if (path === `${API}/research-plans` && isGet) {
+      let rows = [...piPlans]
+      const status = url.searchParams.get('status')
+      const programId = url.searchParams.get('program_id')
+      if (status) rows = rows.filter((p) => p.status === status)
+      if (programId) rows = rows.filter((p) => p.program_id === programId)
+      return send(200, paginate(rows, url, 25))
+    }
+    if (path === `${API}/research-plans` && req.method === 'POST') {
+      const body = await readJsonBody()
+      const plan = {
+        id: hexId(8700 + piPlans.length), program_id: body.program_id ?? null,
+        title: body.title || 'Research plan (demo)', objective: body.objective || '',
+        asset_ids: body.asset_ids ?? [], recommendation_ids: [], evidence: body.evidence ?? [],
+        technologies: body.technologies ?? [], suggested_workflows: [], manual_review_areas: [],
+        priority_score: body.priority_score ?? 50, confidence: 0.5,
+        permissions: { program_level: true, asset_count: 0, by_scope_status: {}, all_assets_authorized: true, authorization_source: 'module02-scope-intelligence', note: 'demo' },
+        status: 'DRAFT', owner: 'demo', created_at: iso(Date.now()), updated_at: iso(Date.now()),
+        completed_at: null, history: [{ from: null, to: 'DRAFT', actor: 'demo', at: iso(Date.now()), note: 'demo' }],
+      }
+      piPlans.push(plan)
+      return send(201, { data: plan })
+    }
+    const planStatusMatch = path.match(new RegExp(`^${API}/research-plans/([^/]+)/status$`))
+    if (planStatusMatch && req.method === 'PATCH') {
+      const id = decodeURIComponent(planStatusMatch[1])
+      const body = await readJsonBody()
+      const plan = piPlans.find((p) => p.id === id)
+      if (!plan) return send(404, { message: 'Plan not found.' })
+      plan.status = String(body.status || plan.status).toUpperCase()
+      plan.updated_at = iso(Date.now())
+      return send(200, { data: plan })
+    }
+    if (path === `${API}/advisories` && isGet) {
+      let rows = [...piAdvisories]
+      const source = url.searchParams.get('source')
+      const q = (url.searchParams.get('q') || '').trim().toLowerCase()
+      const product = (url.searchParams.get('product') || '').trim().toLowerCase()
+      if (source) rows = rows.filter((a) => a.source === source)
+      if (product) rows = rows.filter((a) => a.product === product)
+      if (q) rows = rows.filter((a) => a.cve_id.toLowerCase().includes(q))
+      if (url.searchParams.get('kev_only') === 'true') rows = rows.filter((a) => a.kev_listed)
+      return send(200, paginate(rows, url, 25))
+    }
+    if (path === `${API}/comparisons` && isGet) {
+      return send(200, { data: piComparisons })
+    }
+    if ((path === `${API}/comparisons` || path === `${API}/comparisons/store`) && req.method === 'POST') {
+      const body = await readJsonBody()
+      const ids = Array.isArray(body.program_ids) ? body.program_ids.slice(0, 6) : []
+      const picked = ids.map(findDemoProgram).filter(Boolean)
+      const rows = picked.map((program) => {
+        const score = piScores.get(program.id)
+        const profile = piProfile(program)
+        return {
+          program_id: program.id, program_name: program.name, source: program.source, slug: program.slug,
+          active: program.active, offers_bounties: profile.offers_bounties,
+          max_bounty: profile.max_bounty, currency: profile.currency,
+          scope_entry_count: program.scopes.length, technology_count: 6,
+          total_in_scope_assets: program.scopes.length, covered: Math.floor(program.scopes.length / 2),
+          coverage_pct: 0.5, open_recommendations: piRecommendations.filter((r) => r.program_id === program.id && r.status === 'OPEN').length,
+          priority_total: score?.total ?? null, priority_category: score?.category ?? null,
+          confidence: score?.confidence ?? null, data_quality: 'demo',
+        }
+      })
+      const persist = path.endsWith('/store')
+      const comparison = {
+        rows,
+        generated_at: iso(Date.now()),
+        disclaimer: 'Comparison rows contain stored facts and evidence only. No win/loss prediction, payout probability, or expected value is asserted.',
+      }
+      if (persist) {
+        comparison.id = hexId(8800 + piComparisonSequence++)
+        comparison.created_at = iso(Date.now())
+        piComparisons.unshift(comparison)
+        return send(201, { data: comparison })
+      }
+      return send(200, { data: comparison })
+    }
+    if (path.startsWith(`${API}/comparisons/`) && req.method === 'DELETE') {
+      const id = decodeURIComponent(path.slice(`${API}/comparisons/`.length))
+      const index = piComparisons.findIndex((item) => item.id === id)
+      if (index < 0) return send(404, { message: 'Comparison not found.' })
+      piComparisons.splice(index, 1)
+      return send(200, { data: { deleted: true } })
+    }
+    if (path === `${API}/priority-settings` && isGet) {
+      return send(200, { data: piSettings })
+    }
+    if (path === `${API}/priority-settings` && req.method === 'PATCH') {
+      const body = await readJsonBody()
+      const weights = body.weights && typeof body.weights === 'object' ? body.weights : {}
+      piSettings.previous_weights = { ...piSettings.weights }
+      piSettings.weights = { ...piSettings.weights, ...weights }
+      piSettings.updated_at = iso(Date.now())
+      piSettings.updated_by = 'demo-admin'
+      return send(200, { data: piSettings })
+    }
+
+    if (!isGet) return send(405, { message: 'The demo API is read-only beyond the demo actions.' })
 
     if (path === '/api/health') {
       return send(200, { ok: true, service: 'watch-tower-api (demo data)', version: '2.1.0-demo', mongo: true })
