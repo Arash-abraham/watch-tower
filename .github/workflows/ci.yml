@@ -131,22 +131,27 @@ jobs:
       - name: Run security test suites
         env:
           WATCHTOWER_REQUIRE_MONGO: 1
+          # Set here (before artisan boots and loads .env): PHPUnit <env>
+          # entries do not override variables that are already defined, and
+          # the CI-created .env carries a docker-style authenticated DB_URI.
+          DB_CONNECTION: mongodb
+          DB_DATABASE: watchtower_test
+          DB_URI: mongodb://127.0.0.1:27017
+          DB_URL: ""
         run: |
           set +e
           set -o pipefail
           php artisan test --filter='AuthApiTest|FindingsApiTest|ProgramEvidenceAuthorizationTest' 2>&1 | tee security-tests.log
           status=$?
           if [ "$status" -ne 0 ]; then
-            echo "::group::Failure tail"
-            tail -n 60 security-tests.log
+            echo "::group::Failure log"
+            cat security-tests.log
             echo "::endgroup::"
-            # One annotation per failing test (+ its first detail line) plus
-            # standalone fatal/reachability messages.
-            awk '
-              /^[0-9]+\) / { print; if (getline > 0) print; next }
-              /not reachable|PHP Fatal|There (were|was) [0-9]+ (failure|error)|FAILURES!/ { print }
-            ' security-tests.log | head -n 30 | while IFS= read -r line; do
-              printf '::error::%s\n' "$line"
-            done
+            # Surface both ends of the log as annotations (raw log hosts
+            # are not reachable from the agent that triages CI).
+            { head -n 12 security-tests.log; echo '...'; tail -n 12 security-tests.log; } \
+              | while IFS= read -r line; do
+                  printf '::error::%s\n' "$line"
+                done
           fi
           exit "$status"
