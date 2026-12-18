@@ -128,6 +128,29 @@ jobs:
       # turns an unreachable server into a failure, never a skip.
       # On failure the tail is re-emitted as ::error annotations so the
       # result is visible through the Checks API, not only in raw logs.
+      # Diagnostics surfaced as annotations: raw log hosts are not
+      # reachable from the agent that triages CI, and annotations are.
+      - name: Diagnose MongoDB reachability
+        env:
+          DB_URI: mongodb://127.0.0.1:27017
+        run: |
+          echo "::notice::DB_URI=${DB_URI}"
+          if ss -ltn 2>/dev/null | grep -q ':27017'; then
+            echo "::notice::something listens on 27017"
+          else
+            echo "::error::nothing listens on 27017"
+          fi
+          php -r '
+            try {
+              $m = new MongoDB\Driver\Manager((string) getenv("DB_URI"));
+              $m->executeCommand("admin", new MongoDB\Driver\Command(["ping" => 1]));
+              echo "::notice::PHP ping OK\n";
+            } catch (Throwable $e) {
+              echo "::error::PHP ping FAILED: " . $e->getMessage() . "\n";
+              exit(1);
+            }
+          '
+
       - name: Run security test suites
         env:
           WATCHTOWER_REQUIRE_MONGO: 1
@@ -147,11 +170,14 @@ jobs:
             echo "::group::Failure log"
             cat security-tests.log
             echo "::endgroup::"
-            # Surface both ends of the log as annotations (raw log hosts
-            # are not reachable from the agent that triages CI).
-            { head -n 12 security-tests.log; echo '...'; tail -n 12 security-tests.log; } \
-              | while IFS= read -r line; do
-                  printf '::error::%s\n' "$line"
-                done
+            # Most informative lines first — the annotation list is capped.
+            matches=$(grep -m 8 -E "not reachable|Fatal|Failed asserting|Connection|Exception|There (were|was)" security-tests.log)
+            if [ -n "$matches" ]; then
+              printf '%s\n' "$matches"
+            else
+              { head -n 6 security-tests.log; echo '...'; tail -n 6 security-tests.log; }
+            fi | while IFS= read -r line; do
+              printf '::error::%s\n' "$line"
+            done
           fi
           exit "$status"
