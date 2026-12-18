@@ -186,15 +186,15 @@ jobs:
             echo "::group::Failure log"
             cat security-tests.log
             echo "::endgroup::"
-            # Most informative lines first — the annotation list is capped.
-            # Stack frames are noise; exception messages carry the cause.
-            matches=$(grep -E "Exception|Error|not reachable|Failed asserting|There (were|was)" security-tests.log \
-              | grep -vE "vendor/|^[[:space:]]*at |#[0-9]+ " | head -n 8)
-            if [ -n "$matches" ]; then
-              printf '%s\n' "$matches"
+            # Annotation list is capped: emit the first full failure detail
+            # (detail headers start at column 0, testdox lines are indented).
+            detail=$(sed 's/\x1b\[[0-9;]*m//g' security-tests.log \
+              | awk '/^[0-9]+\) Tests/ { print; for (i = 0; i < 7; i++) { if ((getline) <= 0) exit; print }; exit }')
+            if [ -n "$detail" ]; then
+              printf '%s\n' "$detail"
             else
               { head -n 6 security-tests.log; echo '...'; tail -n 6 security-tests.log; }
-            fi | while IFS= read -r line; do
+            fi | sed 's/\x1b\[[0-9;]*m//g' | while IFS= read -r line; do
               printf '::error::%s\n' "$line"
             done
           fi
