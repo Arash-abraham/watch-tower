@@ -56,7 +56,7 @@ class ScopeIntelligenceApiTest extends TestCase
         return $model;
     }
 
-    private function requireMongo(): void
+    protected function requireMongo(): void
     {
         if (! $this->mongo) {
             $this->markTestSkipped('MongoDB is not reachable in this environment.');
