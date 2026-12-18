@@ -11,6 +11,12 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# checks:write lets the security job attach its failure excerpt to the
+# check-run output (raw log hosts are not reachable from the triaging agent).
+permissions:
+  contents: read
+  checks: write
+
 jobs:
   collector:
     name: Collector (Python)
@@ -170,6 +176,7 @@ jobs:
       - name: Run security test suites
         env:
           WATCHTOWER_REQUIRE_MONGO: 1
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Set here (before artisan boots and loads .env): PHPUnit <env>
           # entries do not override variables that are already defined, and
           # the CI-created .env carries a docker-style authenticated DB_URI.
@@ -187,15 +194,15 @@ jobs:
             cat security-tests.log
             echo "::endgroup::"
             # Annotation list is capped: emit the first full failure detail
-            # (detail headers start at column 0, testdox lines are indented).
+            # (headers may be indented by the testdox printer).
             detail=$(sed 's/\x1b\[[0-9;]*m//g' security-tests.log \
-              | awk '/^[0-9]+\) Tests/ { print; for (i = 0; i < 7; i++) { if ((getline) <= 0) exit; print }; exit }')
+              | awk '/There (were|was) [0-9]+ (error|failure|warning)/ || /^[[:space:]]*[0-9]+\) Tests/ { print; for (i = 0; i < 9; i++) { if ((getline) <= 0) exit; print }; exit }')
             if [ -n "$detail" ]; then
-              printf '%s\n' "$detail"
-            else
-              { head -n 6 security-tests.log; echo '...'; tail -n 6 security-tests.log; }
-            fi | sed 's/\x1b\[[0-9;]*m//g' | while IFS= read -r line; do
-              printf '::error::%s\n' "$line"
-            done
+              printf '%s\n' "$detail" | while IFS= read -r line; do
+                printf '::error::%s\n' "$line"
+              done
+            fi
+            # Full excerpt attached to the check-run output via the API.
+            echo 'aW1wb3J0IGpzb24sIHJlLCBzeXMsIHVybGxpYi5yZXF1ZXN0CnRva2VuLCByZXBvLCBzaGEgPSBzeXMuYXJndlsxXSwgc3lzLmFyZ3ZbMl0sIHN5cy5hcmd2WzNdCmxvZyA9IG9wZW4oJ3NlY3VyaXR5LXRlc3RzLmxvZycsIGVycm9ycz0ncmVwbGFjZScpLnJlYWQoKQpsb2cgPSByZS5zdWIocidceDFiXFtbMC05O10qbScsICcnLCBsb2cpCm0gPSByZS5zZWFyY2gocicoVGhlcmUgKD86d2VyZXx3YXMpIFtcc1xTXXswLDE1MDAwfSknLCBsb2cpCmV4Y2VycHQgPSAobS5ncm91cCgxKSBpZiBtIGVsc2UgbG9nWzoxNTAwMF0pLnJlcGxhY2UoJ2AnLCAiJyIpCmhlYWRlcnMgPSB7J0F1dGhvcml6YXRpb24nOiAnQmVhcmVyICcgKyB0b2tlbiwKICAgICAgICAgICAnQWNjZXB0JzogJ2FwcGxpY2F0aW9uL3ZuZC5naXRodWIranNvbid9CnJlcSA9IHVybGxpYi5yZXF1ZXN0LlJlcXVlc3QoCiAgICBmJ2h0dHBzOi8vYXBpLmdpdGh1Yi5jb20vcmVwb3Mve3JlcG99L2NvbW1pdHMve3NoYX0vY2hlY2stcnVucz9wZXJfcGFnZT0xMDAnLAogICAgaGVhZGVycz1oZWFkZXJzKQpydW5zID0ganNvbi5sb2FkKHVybGxpYi5yZXF1ZXN0LnVybG9wZW4ocmVxKSkuZ2V0KCdjaGVja19ydW5zJywgW10pCm1hdGNoZXMgPSBbciBmb3IgciBpbiBydW5zIGlmIHJbJ25hbWUnXS5zdGFydHN3aXRoKCdBUEkgc2VjdXJpdHkgdGVzdHMnKV0KdGFyZ2V0ID0gc29ydGVkKG1hdGNoZXMsIGtleT1sYW1iZGEgcjogclsnaWQnXSlbLTFdIGlmIG1hdGNoZXMgZWxzZSBOb25lCmlmIG5vdCB0YXJnZXQ6CiAgICBwcmludCgnOjplcnJvcjo6Y2hlY2sgcnVuIG5vdCBmb3VuZCBmb3IgZXhjZXJwdCBhdHRhY2gnKQogICAgc3lzLmV4aXQoMCkKYm9keSA9IGpzb24uZHVtcHMoeydvdXRwdXQnOiB7CiAgICAndGl0bGUnOiAnU2VjdXJpdHkgdGVzdHMgZmFpbGVkIC0gbG9nIGV4Y2VycHQnLAogICAgJ3N1bW1hcnknOiAnYGBgXG4nICsgZXhjZXJwdFs6NjAwMDBdICsgJ1xuYGBgJywKfX0pLmVuY29kZSgpCnBhdGNoID0gdXJsbGliLnJlcXVlc3QuUmVxdWVzdCgKICAgIGYiaHR0cHM6Ly9hcGkuZ2l0aHViLmNvbS9yZXBvcy97cmVwb30vY2hlY2stcnVucy97dGFyZ2V0WydpZCddfSIsCiAgICBkYXRhPWJvZHksIG1ldGhvZD0nUEFUQ0gnLAogICAgaGVhZGVycz17KipoZWFkZXJzLCAnQ29udGVudC1UeXBlJzogJ2FwcGxpY2F0aW9uL2pzb24nfSkKdHJ5OgogICAgdXJsbGliLnJlcXVlc3QudXJsb3BlbihwYXRjaCkKICAgIHByaW50KCc6Om5vdGljZTo6ZmFpbHVyZSBleGNlcnB0IGF0dGFjaGVkIHRvIGNoZWNrLXJ1biBvdXRwdXQnKQpleGNlcHQgRXhjZXB0aW9uIGFzIGV4YzoKICAgIHByaW50KCc6OmVycm9yOjpjYW5ub3QgdXBkYXRlIGNoZWNrLXJ1biBvdXRwdXQ6ICVzJyAlIGV4YykK' | base64 -d > /tmp/attach_failure.py && python3 /tmp/attach_failure.py "$GITHUB_TOKEN" "$GITHUB_REPOSITORY" "$GITHUB_SHA"
           fi
           exit "$status"
