@@ -13,6 +13,7 @@ use App\Models\FindingEvidence;
 use App\Models\FindingNote;
 use App\Models\FindingObservation;
 use App\Models\FindingRecommendation;
+use App\Models\FindingRelationship;
 use App\Models\FindingReport;
 use App\Models\FindingValidationHistory;
 use App\Models\Program;
