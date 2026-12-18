@@ -86,3 +86,49 @@ jobs:
 
       - name: Lint PHP
         run: find app config database routes -name '*.php' -print0 | xargs -0 -n1 php -l
+
+  api-security-tests:
+    name: API security tests (Laravel + MongoDB)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Watch-Tower-Laravel-Core
+
+    services:
+      mongo:
+        image: mongo:7
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ping:1})'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mongodb-1.21.5, mbstring, openssl, ctype, json, tokenizer, xml, curl, fileinfo
+          coverage: none
+
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Prepare application key
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      # Authorization, token ability, findings lifecycle and report export
+      # tests must run against a real MongoDB. WATCHTOWER_REQUIRE_MONGO=1
+      # turns an unreachable server into a failure, never a skip.
+      - name: Run security test suites
+        env:
+          WATCHTOWER_REQUIRE_MONGO: 1
+        run: >
+          php artisan test
+          --filter='AuthApiTest|FindingsApiTest|ProgramEvidenceAuthorizationTest'

@@ -42,7 +42,9 @@ The scope collector only reads public scope definitions. Optional asset discover
 | Dashboard: live stats, program browser, alert feed, sources, monitors | ✅ |
 | Subdomain / asset discovery | ✅ opt-in, passive multi-provider discovery for explicit wildcard scopes |
 | Smart recon workflows (Module 05) | ✅ authorized, scope-gated, policy-bounded workflow automation with audit trail, schedules and kill switch |
-| Authentication / multi-tenant workspaces | 🚧 planned |
+| Authentication (Sanctum tokens) + per-program access grants | ✅ login/logout/me, `api` ability, operator grant admin, deny-by-default program gates |
+| Findings workspace (Module 07) | ✅ lifecycle, validation, evidence, notes, duplicates/merge, versioned reports, exports, digest notifications |
+| Findings + login UI (Vue) | ✅ `/login`, `/findings`, `/findings/{id}`, operator `/grants` with route guard and 401 handling |
 
 ---
 
@@ -508,9 +510,12 @@ npm ci && npm test && npm run build         # vitest + production build check
 
 cd ../Watch-Tower-Laravel-Core
 composer install && php artisan migrate
+php artisan test                    # needs MongoDB; skips (or fails with WATCHTOWER_REQUIRE_MONGO=1) without it
 ```
 
-CI runs all three (`.github/workflows/ci.yml`).
+CI runs all three (`.github/workflows/ci.yml`). The `api-security-tests` job
+starts a `mongo:7` service and runs the auth + findings + evidence
+authorization Feature tests against it.
 
 ---
 
@@ -530,8 +535,9 @@ docker-compose.yml          full stack (mongo + api + collector + web)
 
 This is an early but working build: the full loop
 *fetch → normalise → diff → store → notify → display* runs end to end.
-Manual passive subdomain discovery is available. Next steps include authentication
-and team workspaces. See [`docs/PROJECT-REVIEW-FA.md`](docs/PROJECT-REVIEW-FA.md) for a
+Manual passive subdomain discovery is available, and the Module 7 findings
+workspace (API + Vue UI) with token authentication and per-program grants is
+in place. See [`docs/PROJECT-REVIEW-FA.md`](docs/PROJECT-REVIEW-FA.md) for a
 detailed audit of the current state.
 
 ## License

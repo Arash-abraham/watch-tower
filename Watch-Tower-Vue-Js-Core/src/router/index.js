@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { evaluateRoute } from '../services/authGuard'
 import HomePage from '../components/Content/HomePage.vue'
 import TargetsPage from '../components/Content/TargetsPage.vue'
 import AppsPage from '../components/Content/AppsPage.vue'
@@ -264,6 +265,34 @@ const routes = [
     component: AlertsPage
   },
   {
+    // Authentication (Module 07): bearer token login; no self-registration.
+    path: '/login',
+    name: 'login',
+    component: () => import('../components/Content/LoginPage.vue'),
+    meta: { guestOnly: true }
+  },
+  {
+    // Findings workspace (Module 07): requires a valid session.
+    path: '/findings',
+    name: 'findings',
+    component: () => import('../components/Content/FindingsPage.vue'),
+    meta: { requiresAuth: true }
+  },
+  {
+    path: '/findings/:id',
+    name: 'finding-detail',
+    component: () => import('../components/Content/FindingDetailPage.vue'),
+    props: true,
+    meta: { requiresAuth: true }
+  },
+  {
+    // Access grant administration — operators only (server enforces 403).
+    path: '/grants',
+    name: 'grants',
+    component: () => import('../components/Content/AccessGrantsPage.vue'),
+    meta: { requiresAuth: true }
+  },
+  {
     path: '/setting',
     name: 'setting',
     component: setting
@@ -283,5 +312,19 @@ const router = createRouter({
     return { top: 0 }
   }
 })
+
+// Client-side gate only: the server re-checks every request. Other pages
+// stay public because their API routes are still unauthenticated.
+router.beforeEach((to) => evaluateRoute(to))
+
+// A 401 mid-session returns the user to login (only on protected pages).
+if (typeof window !== 'undefined') {
+  window.addEventListener('wt:unauthorized', () => {
+    const current = router.currentRoute.value
+    if (current.meta.requiresAuth) {
+      router.replace({ path: '/login', query: { redirect: current.fullPath } })
+    }
+  })
+}
 
 export default router

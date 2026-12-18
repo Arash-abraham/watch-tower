@@ -53,6 +53,29 @@
             <span class="font-mono text-[10px] uppercase tracking-[0.14em] text-emerald-300/80">System online</span>
           </div>
 
+          <!-- Session cluster: server is the source of truth for identity -->
+          <RouterLink
+            v-if="!authed"
+            to="/login"
+            class="hidden h-9 items-center rounded-lg border border-cyan-400/30 bg-cyan-400/[0.07] px-3.5 font-mono text-[11px] uppercase tracking-wider text-cyan-300 transition-colors hover:border-cyan-400/60 sm:inline-flex"
+          >
+            Sign in
+          </RouterLink>
+          <div
+            v-else
+            class="hidden items-center gap-2 sm:flex"
+          >
+            <span class="max-w-[9rem] truncate font-mono text-[11px] text-gray-500" :title="user?.email">
+              {{ user?.email || 'signed in' }}
+            </span>
+            <button
+              class="h-9 rounded-lg border border-white/10 px-3 font-mono text-[11px] uppercase tracking-wider text-gray-400 transition-colors hover:border-cyan-400/40 hover:text-cyan-300"
+              @click="signOut"
+            >
+              Sign out
+            </button>
+          </div>
+
           <a
             href="https://github.com/Arash-abraham/watch-tower"
             target="_blank"
@@ -114,28 +137,47 @@
 </template>
 
 <script setup>
-import { onMounted, onUnmounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { fetchMe, isOperator, isLoggedIn, logout, user } from '../../../services/session'
 
 const route = useRoute()
+const router = useRouter()
 
 const scrolled = ref(false)
 const mobileOpen = ref(false)
+const authed = isLoggedIn
 
-const navItems = [
-  { label: 'Dashboard', route: '/dashboard' },
-  { label: 'Apps', route: '/apps' },
-  { label: 'Targets', route: '/targets' },
-  { label: 'Assets', route: '/assets' },
-  { label: 'Scope', route: '/scope' },
-  { label: 'Technology', route: '/technology' },
-  { label: 'Intel', route: '/intel' },
-  { label: 'Recon', route: '/recon' },
-  { label: 'Strategy', route: '/strategy' },
-  { label: 'Monitors', route: '/monitors' },
-  { label: 'Alerts', route: '/alerts' },
-  { label: 'Setting', route: '/setting' },
-]
+const navItems = computed(() => {
+  const items = [
+    { label: 'Dashboard', route: '/dashboard' },
+    { label: 'Apps', route: '/apps' },
+    { label: 'Targets', route: '/targets' },
+    { label: 'Assets', route: '/assets' },
+    { label: 'Scope', route: '/scope' },
+    { label: 'Technology', route: '/technology' },
+    { label: 'Intel', route: '/intel' },
+    { label: 'Recon', route: '/recon' },
+    { label: 'Strategy', route: '/strategy' },
+    { label: 'Findings', route: '/findings' },
+    { label: 'Monitors', route: '/monitors' },
+    { label: 'Alerts', route: '/alerts' },
+    { label: 'Setting', route: '/setting' },
+  ]
+  // Grant administration is an operator surface; the API rejects everyone else.
+  if (isOperator.value) {
+    items.splice(items.findIndex((item) => item.route === '/findings') + 1, 0, {
+      label: 'Grants',
+      route: '/grants',
+    })
+  }
+  return items
+})
+
+async function signOut() {
+  await logout()
+  await router.push('/')
+}
 
 const isActive = (path) => (path === '/'
   ? route.path === '/'
@@ -154,6 +196,8 @@ watch(() => route.fullPath, closeMobile)
 onMounted(() => {
   window.addEventListener('scroll', handleScroll, { passive: true })
   handleScroll()
+  // Resolve identity for the session cluster when a token exists.
+  if (isLoggedIn.value) fetchMe().catch(() => {})
 })
 
 onUnmounted(() => window.removeEventListener('scroll', handleScroll))

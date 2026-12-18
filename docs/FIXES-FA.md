@@ -76,7 +76,22 @@ Python collector  ──►  MongoDB  ──►  Laravel API  ──►  Vue das
 
 ## ۷. چیزهایی که هنوز مانده
 
-- اجرای `composer install` و `php artisan migrate` روی سیستم شما (اولین بار) تا مسیر API واقعاً بوت شود.
-- احراز هویت/چندکاربری (token/Sanctum) — فعلاً API عمومی است.
-- شمارش ساب‌دامین و مانیتور کشف دارایی — فقط کالکشن و API آماده است.
-- تست‌های Feature برای API (نیازمند Mongo در CI).
+وضعیت به‌روزرسانی (شاخهٔ Module 7):
+
+- ✅ **احراز هویت/چندکاربری (token/Sanctum)** — انجام شد:
+  `POST /api/v2.1/auth/login` (throttle 10/دقیقه)، logout/me، توکن با
+  ability `api` (میدل‌ور `token.ability`)، گرنت‌های per-program
+  (`/admin/access-grants` فقط operator + دستور `watchtower:grant`)، و
+  gateهای 404/403 روی همهٔ مسیرهای findings. تست‌ها:
+  `tests/Feature/AuthApiTest.php`.
+- ✅ **تست‌های Feature با Mongo در CI** — انجام شد: job جدید
+  `api-security-tests` در `.github/workflows/ci.yml` با سرویس `mongo:7`،
+  `WATCHTOWER_REQUIRE_MONGO=1` و فیلتر
+  `AuthApiTest|FindingsApiTest|ProgramEvidenceAuthorizationTest`.
+  `phpunit.xml` به `mongodb`/`watchtower_test` سوییچ شد؛
+  `TestCase::requireMongo()` بدون سرور skip و با `WATCHTOWER_REQUIRE_MONGO=1`
+  fail می‌کند.
+- ⏳ اجرای `composer install` و `php artisan migrate` روی سیستم شما (اولین
+  بار) — CI خودش نصب می‌کند؛ فقط برای اجرای محلی لازم است.
+- ⏳ شمارش ساب‌دامین و مانیتور کشف دارایی — خارج از دامنهٔ Module 7؛ فقط
+  کالکشن و API آماده است.

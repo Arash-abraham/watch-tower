@@ -196,6 +196,12 @@ class Config(dict):
                     "observation_confidence": _get_int("INTEL_WEIGHT_CONFIDENCE", 10),
                     "program_context": _get_int("INTEL_WEIGHT_PROGRAM_CONTEXT", 5),
                 },
+                # --- findings (Module 07) ----------------------------------
+                "FINDING_NOTIFY_ENABLED": _get_bool("FINDING_NOTIFY_ENABLED", True),
+                "FINDING_NOTIFY_MAX_ITEMS": _get_int("FINDING_NOTIFY_MAX_ITEMS", 20),
+                "FINDING_NOTIFY_COOLDOWN_SECONDS": _get_int(
+                    "FINDING_NOTIFY_COOLDOWN_SECONDS", 900
+                ),
                 # --- service ------------------------------------------------
                 "API_HOST": _get("API_HOST", "0.0.0.0"),
                 "API_PORT": _get_int("API_PORT", 8080),

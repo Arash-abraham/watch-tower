@@ -5,6 +5,8 @@
  * default relative base works both behind nginx and behind the dev server.
  */
 
+import { clearToken, getToken } from './tokenStore'
+
 const BASE_URL = (import.meta.env.VITE_API_BASE_URL || '/api/v2.1').replace(/\/+$/, '')
 const API_ROOT = BASE_URL.replace(/\/v2\.1$/, '')
 
@@ -13,6 +15,14 @@ export class ApiError extends Error {
     super(message)
     this.name = 'ApiError'
     this.status = status
+  }
+}
+
+/** Raised on 401 so pages can distinguish auth expiry from other errors. */
+export class UnauthorizedError extends ApiError {
+  constructor(message) {
+    super(message, 401)
+    this.name = 'UnauthorizedError'
   }
 }
 
@@ -32,6 +42,8 @@ async function request(path, params, options = {}) {
   const url = `${BASE_URL}${path}${buildQuery(params)}`
 
   const init = { headers: { Accept: 'application/json' } }
+  const token = getToken()
+  if (token) init.headers.Authorization = `Bearer ${token}`
   if (options.method) init.method = options.method
   if (options.body !== undefined) {
     init.headers['Content-Type'] = 'application/json'
@@ -53,7 +65,17 @@ async function request(path, params, options = {}) {
     } catch {
       /* the body was not JSON */
     }
-    throw new ApiError(message, response.status)
+    // A dead token is dropped immediately; the router reacts to the event
+    // only when the current page actually needs authentication.
+    if (response.status === 401 && !options.skipAuthExpiry) {
+      clearToken()
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('wt:unauthorized'))
+      }
+    }
+    throw response.status === 401 && options.skipAuthExpiry
+      ? new ApiError(message, 401)
+      : new ApiError(message, response.status)
   }
 
   return response.json()
@@ -323,6 +345,104 @@ export const api = {
     request('/recon/kill-switch', undefined, { method: 'POST', body: payload }),
   disengageKillSwitch: () =>
     request('/recon/kill-switch', undefined, { method: 'DELETE', body: {} }),
+
+  // --- Authentication (Module 07) ------------------------------------------
+  login: (email, password) =>
+    request('/auth/login', undefined, {
+      method: 'POST',
+      body: { email, password },
+      skipAuthExpiry: true,
+    }),
+  logout: () => request('/auth/logout', undefined, { method: 'POST', body: {} }),
+  me: () => request('/auth/me'),
+
+  // --- Access grants (admin/operator only) ---------------------------------
+  accessGrants: (params = {}) => request('/admin/access-grants', params),
+  createAccessGrant: (payload) =>
+    request('/admin/access-grants', undefined, { method: 'POST', body: payload }),
+  revokeAccessGrant: (id) =>
+    request(`/admin/access-grants/${encodeURIComponent(id)}`, undefined, { method: 'DELETE' }),
+
+  // --- Findings (Module 07) ------------------------------------------------
+  findings: (params = {}) => request('/findings', params),
+  finding: (id) => request(`/findings/${encodeURIComponent(id)}`),
+  createFinding: (payload) => request('/findings', undefined, { method: 'POST', body: payload }),
+  updateFinding: (id, payload) =>
+    request(`/findings/${encodeURIComponent(id)}`, undefined, { method: 'PATCH', body: payload }),
+  transitionFinding: (id, payload) =>
+    request(`/findings/${encodeURIComponent(id)}/transition`, undefined, { method: 'POST', body: payload }),
+  findingHistory: (id) => request(`/findings/${encodeURIComponent(id)}/history`),
+  validateFinding: (id, payload) =>
+    request(`/findings/${encodeURIComponent(id)}/validate`, undefined, { method: 'POST', body: payload }),
+  findingValidationHistory: (id) => request(`/findings/${encodeURIComponent(id)}/validation-history`),
+  findingDuplicates: (id) => request(`/findings/${encodeURIComponent(id)}/duplicates`),
+  mergeFinding: (id, payload) =>
+    request(`/findings/${encodeURIComponent(id)}/merge`, undefined, { method: 'POST', body: payload }),
+  separateFinding: (id, payload) =>
+    request(`/findings/${encodeURIComponent(id)}/separate`, undefined, { method: 'POST', body: payload }),
+  markFindingsRelated: (id, payload) =>
+    request(`/findings/${encodeURIComponent(id)}/mark-related`, undefined, { method: 'POST', body: payload }),
+  findingNotes: (id) => request(`/findings/${encodeURIComponent(id)}/notes`),
+  addFindingNote: (id, payload) =>
+    request(`/findings/${encodeURIComponent(id)}/notes`, undefined, { method: 'POST', body: payload }),
+  assignFinding: (id, payload) =>
+    request(`/findings/${encodeURIComponent(id)}/assign`, undefined, { method: 'POST', body: payload }),
+  findingEvidence: (id) => request(`/findings/${encodeURIComponent(id)}/evidence`),
+  addFindingEvidence: (id, payload) =>
+    request(`/findings/${encodeURIComponent(id)}/evidence`, undefined, { method: 'POST', body: payload }),
+  archiveFindingEvidence: (id, evidenceId) =>
+    request(`/findings/${encodeURIComponent(id)}/evidence/${encodeURIComponent(evidenceId)}`, undefined, {
+      method: 'DELETE',
+    }),
+  findingReports: (id) => request(`/findings/${encodeURIComponent(id)}/reports`),
+  createFindingReport: (id, payload) =>
+    request(`/findings/${encodeURIComponent(id)}/reports`, undefined, { method: 'POST', body: payload }),
+  findingReport: (reportId) => request(`/reports/${encodeURIComponent(reportId)}`),
+  updateFindingReport: (reportId, payload) =>
+    request(`/reports/${encodeURIComponent(reportId)}`, undefined, { method: 'PATCH', body: payload }),
+  findingRecommendations: (id) => request(`/findings/${encodeURIComponent(id)}/recommendations`),
+  dismissFindingRecommendation: (id, recommendationId, payload) =>
+    request(
+      `/findings/${encodeURIComponent(id)}/recommendations/${encodeURIComponent(recommendationId)}/dismiss`,
+      undefined,
+      { method: 'POST', body: payload }
+    ),
+
+  /**
+   * Authenticated export download: the endpoint requires a Bearer token,
+   * so this fetches the file as a blob instead of using a plain link.
+   *
+   * @returns {Promise<{blob: Blob, filename: string}>}
+   */
+  async exportFindingReport(reportId, format = 'markdown') {
+    const url = `${BASE_URL}/reports/${encodeURIComponent(reportId)}/export?format=${encodeURIComponent(format)}`
+    const headers = { Accept: '*/*' }
+    const token = getToken()
+    if (token) headers.Authorization = `Bearer ${token}`
+
+    let response
+    try {
+      response = await fetch(url, { headers })
+    } catch {
+      throw new ApiError('Cannot reach the API. Is the backend running?', 0)
+    }
+    if (!response.ok) {
+      let message = `Export failed with status ${response.status}`
+      try {
+        const body = await response.json()
+        message = body.message || message
+      } catch {
+        /* not JSON */
+      }
+      throw new ApiError(message, response.status)
+    }
+
+    const disposition = response.headers.get('Content-Disposition') || ''
+    const match = disposition.match(/filename="?([^";]+)"?/i)
+    const filename = match ? match[1] : `watchtower-report-${reportId}.${format === 'html' ? 'html' : format === 'json' ? 'json' : 'md'}`
+
+    return { blob: await response.blob(), filename }
+  },
 
   async health() {
     const response = await fetch(`${API_ROOT}/health`, { headers: { Accept: 'application/json' } })
