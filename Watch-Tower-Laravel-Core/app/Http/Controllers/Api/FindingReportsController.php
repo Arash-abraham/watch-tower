@@ -289,6 +289,16 @@ class FindingReportsController extends Controller
         return $ids;
     }
 
+    private function loadFinding(string $id): Finding
+    {
+        $finding = Finding::query()->whereIn('_id', Mongo::idVariants($id))->first();
+        if ($finding === null) {
+            abort(404);
+        }
+
+        return $finding;
+    }
+
     private function loadReport(string $reportId): FindingReport
     {
         $report = FindingReport::query()->whereIn('_id', Mongo::idVariants($reportId))->first();

@@ -17,7 +17,15 @@ abstract class TestCase extends BaseTestCase
      */
     public function call($method, $uri, $parameters = [], $cookies = [], $files = [], $server = [], $content = null)
     {
-        $this->app['auth']->forgetGuards();
+        // Only flush when the request authenticates by bearer token — that is
+        // the path whose cached user goes stale. Requests authenticated via
+        // actingAs() depend on the guard state and must keep it.
+        $authorization = $server['HTTP_AUTHORIZATION']
+            ?? $this->defaultHeaders['Authorization']
+            ?? null;
+        if ($authorization !== null) {
+            $this->app['auth']->forgetGuards();
+        }
 
         return parent::call($method, $uri, $parameters, $cookies, $files, $server, $content);
     }

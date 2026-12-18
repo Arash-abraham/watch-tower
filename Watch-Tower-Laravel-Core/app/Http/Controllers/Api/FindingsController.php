@@ -82,7 +82,8 @@ class FindingsController extends Controller
             $regex = '/'.Mongo::regexSafe($filters['q']).'/i';
             $query->where(function ($inner) use ($regex) {
                 $inner->where('title', 'regex', $regex)
-                    ->orWhere('endpoint', 'regex', $regex);
+                    ->orWhere('endpoint', 'regex', $regex)
+                    ->orWhere('source_id', 'regex', $regex);
             });
         }
 
