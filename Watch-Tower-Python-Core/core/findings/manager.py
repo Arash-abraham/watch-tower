@@ -77,7 +77,15 @@ def ingest(db, raw, *, source_collection=None, source_record_id=None):
         if old is None or old['fingerprint'] != row['fingerprint']:
             raise ValueError('source identity reused for a different observation') from None
         return {'finding_id': old['finding_id'], 'created': False}
-    return {'finding_id': existing['_id'], 'created': bool(result and result.upserted_id)}
+    created = bool(result and result.upserted_id)
+    if created:
+        # Best-effort outbox write; a notification problem never fails ingest.
+        try:
+            from core.findings import notifications
+            notifications.queue_finding_event(db, 'finding_created', existing)
+        except Exception:  # noqa: BLE001
+            pass
+    return {'finding_id': existing['_id'], 'created': created}
 
 
 TRANSITIONS = {

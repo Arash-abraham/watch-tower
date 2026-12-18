@@ -13,7 +13,13 @@ envelope:
 }
 ```
 
-Rate limit: 120 requests per minute per IP (`429` when exceeded).
+Rate limit: 120 requests per minute per IP (`429` when exceeded); the login
+endpoint is limited to 10 requests per minute.
+
+Authentication: every `/api/v2.1/**` endpoint **except**
+`POST /api/v2.1/auth/login` requires `Authorization: Bearer <token>` with the
+`api` ability (Sanctum token ability). See
+[Authentication & access grants](#authentication--access-grants) below.
 
 ---
 
@@ -648,3 +654,257 @@ The Vue dashboard starts at `/strategy`. For development without Laravel,
 `npm run mock-api` in `Watch-Tower-Vue-Js-Core` provides fake data; its Module 06
 mutations are in-memory only and are lost when the demo server restarts. It is
 not a substitute for API, MongoDB, authorization, or integration testing.
+
+
+---
+
+## Authentication & access grants
+
+Every `/api/v2.1/**` route except `POST /auth/login` sits behind
+`auth:sanctum` + the `token.ability:api` middleware:
+
+- missing/invalid token → `401 {"message":"Unauthenticated."}`
+- token without the `api` ability → `403 {"message":"Wrong token ability."}`
+
+### `POST /api/v2.1/auth/login` — 10 req/min
+
+```json
+{ "email": "researcher@example.com", "password": "…" }
+```
+
+```json
+{
+  "data": {
+    "token": "1|…",
+    "token_type": "Bearer",
+    "user": {
+      "id": "6926…",
+      "name": "R",
+      "email": "researcher@example.com",
+      "system_role": null,
+      "programs": { "6850…": "researcher" }
+    }
+  }
+}
+```
+
+`401` for unknown e-mail or wrong password (a dummy hash keeps the timing of
+both identical). The Sanctum token carries the `api` ability and works on all
+protected routes until logout or expiry. There is no self-registration.
+
+### `POST /api/v2.1/auth/logout` · `GET /api/v2.1/auth/me`
+
+Logout revokes **only the presented token**. `me` returns the identity as the
+server sees it — `system_role` is `"operator"` for administrators (else
+`null`) and `programs` maps every live grant to its role:
+
+```json
+{ "data": { "id": "…", "name": "…", "email": "…",
+            "system_role": "operator",
+            "programs": { "6850…": "researcher" } } }
+```
+
+### Access grants (operator only)
+
+Roles and the abilities they unlock (`App\Security\ProgramAccess`):
+
+| Role | Abilities |
+|---|---|
+| `viewer` | `read` |
+| `researcher` | `read`, `review`, `evidence` |
+| `admin` | `read`, `review`, `evidence`, `admin` |
+
+- `GET /api/v2.1/admin/access-grants` — filters `program`, `user`, `role`,
+  `include_revoked` (default excludes revoked), `per_page` (≤100). Items:
+  `{id, user_id, user_email, program_id, role, revoked_at, created_at}`.
+- `POST /api/v2.1/admin/access-grants` — `{user_id | email, program_id,
+  role}` → `201`. Grants may only reference existing programs (`404`);
+  re-granting a revoked pair revives it (`revoked_at: null`).
+- `DELETE /api/v2.1/admin/access-grants/{id}` → soft revoke
+  (`{data: {id, revoked_at}}`); audits keep revoked grants visible.
+
+All three require `system_role: operator` — anyone else gets
+`403 {"message":"Only administrators manage access."}`. The console
+equivalent:
+
+```bash
+php artisan watchtower:grant researcher@example.com <program-id> researcher
+```
+
+**Gate semantics on findings routes** (deny by default, per program):
+
+- no `read` grant → `404` on detail routes (existence hidden), `403` on the
+  list;
+- `read` present but the required ability missing (viewer writing evidence,
+  viewer reading evidence, viewer noting) → `403`;
+- operators get **no implicit bypass** — every check is grant-based.
+
+---
+
+## Findings (Module 07)
+
+All findings routes require a bearer token with the `api` ability **and** the
+per-program grant above. Responses use `{ "data": … }` unless noted; errors
+follow [Errors](#errors).
+
+### Listing & manual ingest
+
+- `GET /api/v2.1/findings` — filters: `program`, `status`, `severity`,
+  `category`, `validation_status`, `assigned_to`, `q` (case-insensitive
+  regex on title/endpoint), `page`, `per_page` (≤100, default 25). Sort:
+  `last_observed_at` desc. `program` the caller cannot read → `404`.
+- `POST /api/v2.1/findings` — manual ingest (needs `review`):
+  `{program_id, endpoint, title, category?, asset_id?, rule_id?, parameter?,
+  security_boundary?, raw_severity?, source_id?}`. The endpoint is
+  re-checked against the program's **latest scope snapshot** — not
+  `IN_SCOPE` (or no snapshot/inactive program) → `422`; non-HTTP schemes →
+  `422`. Query strings are stripped before storage. The same `source_id` is
+  idempotent (`200` + original). New finding → `201`.
+
+### Detail, edit, lifecycle
+
+- `GET /api/v2.1/findings/{id}` → finding + `evidence_count` (non-archived)
+  + `relationships` + `latest_report_version`.
+- `PATCH /api/v2.1/findings/{id}` (`review`) — partial edit of `title`,
+  `category`, `severity`, `severity_rationale`, `cwe`. A non-null `severity`
+  requires a non-empty `severity_rationale` (`422`). Program, endpoint,
+  fingerprint and ownership are immutable.
+- `POST /api/v2.1/findings/{id}/transition` (`review`) —
+  `{to_status, reason, evidence_ids?}` → `200 {data, event}`. `reason`
+  3–500 chars; `evidence_ids` must belong to the finding. Illegal edge →
+  `422` with the table below; race on status → `409`.
+
+  | From | Allowed next |
+  |---|---|
+  | NEW | NEEDS_TRIAGE, ARCHIVED |
+  | NEEDS_TRIAGE | UNDER_REVIEW, FALSE_POSITIVE, DUPLICATE, ARCHIVED |
+  | UNDER_REVIEW | AWAITING_EVIDENCE, REQUIRES_MANUAL_VALIDATION, VALIDATED, FALSE_POSITIVE, DUPLICATE, INFORMATIVE |
+  | AWAITING_EVIDENCE | UNDER_REVIEW, ARCHIVED |
+  | REQUIRES_MANUAL_VALIDATION | UNDER_REVIEW, VALIDATED, FALSE_POSITIVE |
+  | VALIDATED | REPORT_READY, UNDER_REVIEW, FALSE_POSITIVE |
+  | REPORT_READY | SUBMITTED, UNDER_REVIEW |
+  | SUBMITTED | ACCEPTED, DUPLICATE, INFORMATIVE, REJECTED |
+  | ACCEPTED | RESOLVED |
+  | RESOLVED | REOPENED, ARCHIVED |
+  | REOPENED | UNDER_REVIEW, RESOLVED |
+  | DUPLICATE / INFORMATIVE / REJECTED / FALSE_POSITIVE | UNDER_REVIEW, ARCHIVED |
+  | ARCHIVED | REOPENED |
+
+  Extra gates (fail closed, `422`): `VALIDATED` needs ≥1 non-archived
+  evidence; `REPORT_READY` needs the latest report draft with
+  `title, summary, description, reproduction_steps, expected_behavior,
+  actual_behavior, impact` all non-empty **and**
+  `reproduction_verified: true`, plus a fresh `IN_SCOPE` re-check of the
+  endpoint (the 422 body lists what is missing). `SUBMITTED`/`ACCEPTED` are
+  explicit human records — reason only.
+
+- `GET /api/v2.1/findings/{id}/history` → `{data: [events]}` (embedded,
+  append-only): `{from, to, actor, actor_name, reason, evidence_ids,
+  created_at}`.
+
+### Validation (review)
+
+- `POST /api/v2.1/findings/{id}/validate` —
+  `{validation_status, method, explanation, confidence?, evidence_ids?}` →
+  `201 {data, record}`. Statuses: `UNREVIEWED`, `EVIDENCE_RECEIVED`,
+  `PRELIMINARY_VALIDATION`, `REQUIRES_MANUAL_VALIDATION`, `STRONG_EVIDENCE`,
+  `CONFIRMED_BY_RESEARCHER`, `FALSE_POSITIVE`, `INCONCLUSIVE`. The first four
+  (minus UNREVIEWED) require ≥1 non-archived evidence (`422` otherwise);
+  `CONFIRMED_BY_RESEARCHER` is only ever recorded through this explicit
+  call. Records are append-only and mirror onto the finding's
+  `validation_status`.
+- `GET /api/v2.1/findings/{id}/validation-history` — paginated records
+  `{validation_status, method, confidence, explanation, evidence_ids,
+  actor, created_at}`.
+
+### Evidence (`evidence` ability — viewers get 403 even on read)
+
+- `POST /api/v2.1/findings/{id}/evidence` —
+  `{type, content, summary?, sensitivity?, expires_at?}` → `201`.
+  `content` is a structured object validated per `type`:
+
+  | type | content shape |
+  |---|---|
+  | `status_code` | `{status_code: 100–599 int}` |
+  | `header_names` | `{header_names: [name,…]}` — names only (`^[A-Za-z0-9-]{1,100}$`), values rejected `422` |
+  | `dns` | `{records: [{type,name,value},…]}` ≤50 |
+  | `fingerprint` | `{server?, technology?, framework?, language?, headers?}` |
+  | `scanner_output` | `{tool: "…", template_id?, matched_at?, matcher_name?}` — raw payloads rejected |
+  | `researcher_note` / `steps` | `{text}` ≤4000 chars |
+  | `screenshot_ref` | `{filename, sha256?}` — server-side plain name, hex digest |
+  | `event` | `{name}` |
+
+  Secrets are redacted before persistence (`redaction_status: APPLIED`,
+  `redaction_count`); `sha256` is the digest of the canonical JSON.
+- `GET /api/v2.1/findings/{id}/evidence` — paginated, non-archived only.
+- `DELETE /api/v2.1/findings/{id}/evidence/{evidenceId}` — soft archive →
+  `{data: {id, archived_at}}`; already-archived is idempotent.
+
+### Notes, assignment, recommendations (`review`)
+
+- `POST /api/v2.1/findings/{id}/notes` `{note}` (1–2000 chars) → `201`;
+  `GET` paginated.
+- `POST /api/v2.1/findings/{id}/assign` `{assignee_id}` → `200` (detail).
+  The assignee must exist (`404`) and hold a **live** grant on this program
+  (`422` otherwise).
+- `GET /api/v2.1/findings/{id}/recommendations` — related open suggestions
+  with reasons; never auto-converted.
+- `POST /api/v2.1/findings/{id}/recommendations/{recommendationId}/dismiss`
+  `{reason}` → `200 {data:{id, status:"DISMISSED"}}`; already dismissed →
+  `409`.
+
+### Duplicates & relationships
+
+- `GET /api/v2.1/findings/{id}/duplicates` (`read`) — candidate list
+  (same endpoint/title) with `{id, title, endpoint, status, severity,
+  similarity}`.
+- `POST /api/v2.1/findings/{id}/merge` (`review`) — called **on the
+  duplicate**: `{target_id: canonicalId, reason}` → `201 {data:
+  relationship, finding}`. Moves observations/evidence to the canonical
+  finding, sets `status: DUPLICATE` + `merged_into`. Guards: self-merge →
+  `422`, already-merged/`DUPLICATE` → `422`, canonical itself a duplicate →
+  `422`, active pair → `409`, >5000 linked docs → `422`, concurrent status
+  change → `409` with full compensation (moves reverted, relationship
+  `ABORTED`).
+- `POST /api/v2.1/findings/{id}/separate` (`review`) — `{relationship_id,
+  reason}` → `200 {data, finding}`; only the duplicate (left) side may call
+  it. Restores exactly the ids the merge moved **if they still sit on the
+  canonical finding**, clears `merged_into`, returns the pre-merge status
+  (fallback `UNDER_REVIEW`), relationship → `SEPARATED`.
+- `POST /api/v2.1/findings/{id}/mark-related` (`review`) — `{target_id,
+  reason}` → `201 {data: relationship}` (`kind: RELATED`).
+
+### Reports (versioned drafts; `review` writes, `read` lists)
+
+- `POST /api/v2.1/findings/{id}/reports` — `{fields, evidence_ids?,
+  reproduction_verified?}` → `201`. One draft only: a second create → `409`.
+  `fields` keys must be one of `title, summary, affected_asset,
+  classification, description, preconditions, reproduction_steps,
+  expected_behavior, actual_behavior, impact, evidence, remediation,
+  references`; each ≤10 000 bytes; unknown key → `422`.
+- `GET /api/v2.1/findings/{id}/reports` — version history, newest first.
+- `GET /api/v2.1/reports/{reportId}` — one version.
+- `PATCH /api/v2.1/reports/{reportId}` — `{version, fields?, evidence_ids?,
+  reproduction_verified?}`. `version` is the optimistic lock: mismatch →
+  `409 {message, current_version}`. Success → `201` with the **new** version
+  (`current + 1`); versions are immutable documents.
+- `GET /api/v2.1/reports/{reportId}/export?format=markdown|html|json`
+  (`review`) — attachment download (`Content-Disposition`, `nosniff`,
+  `no-store`); empty sections render `[Not provided — unverified]`,
+  unverified claims `[Not researcher-verified]`; other formats → `422`.
+
+### Notifications
+
+Manually created findings enqueue a document in the shared
+`finding_notifications` outbox (same shape as the Python collector's
+findings digest: id, cleaned title, status, severity, confidence — never
+evidence or request data). The collector's `deliver_notifications` flush
+sends one grouped digest per cooldown window over the configured channels
+(`FINDING_NOTIFY_*`, see `Watch-Tower-Python-Core/.env.example`).
+
+### Vue workspace
+
+The dashboard implements this contract at `/login`, `/findings`,
+`/findings/{id}` (session required; server re-checks everything) and
+`/grants` (operator). A 401 clears the stored token and returns protected
+pages to `/login`; login failures stay on the form.

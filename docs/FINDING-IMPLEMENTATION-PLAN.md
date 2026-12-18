@@ -1,5 +1,21 @@
 # Module 7 implementation plan (repository-specific)
 
+> **Implementation status (branch `arena/694797eb-watch-tower`, 2026-12-18):**
+> all six staged items are implemented and lint/test-covered in this tree —
+> Python findings core + Module 4/6 adapters + CVSS (`cvss` library) +
+> findings digest notifications; Laravel auth (`/auth/login|logout|me`),
+> operator grant administration (`/admin/access-grants`,
+> `watchtower:grant`), the full findings API (lifecycle, validation,
+> evidence, notes, assign, duplicates/merge/separate/mark-related,
+> versioned reports + exports) with deny-by-default program gates; Vue
+> `/login`, `/findings`, `/findings/{id}`, `/grants` with route guard and
+> 401 handling. CI gained an `api-security-tests` job (PHP 8.3 + `mongo:7`)
+> running `AuthApiTest`, `FindingsApiTest` and
+> `ProgramEvidenceAuthorizationTest`. Deviations from the plan text below:
+> bulk multi-finding merge was not built (single-pair merge/separate with
+> provenance is), PDF/AI remain disabled, and runtime verification of the
+> Laravel tests happens in CI because this sandbox has no PHP/MongoDB.
+
 ## Inspection findings
 
 - Python modules live in `Watch-Tower-Python-Core/core/`; `monitor.py` orchestrates collector cycles. Modules 1–6 have additive MongoDB collections and indexes, but Module 6 Laravel integration has not been runtime-tested in this environment.

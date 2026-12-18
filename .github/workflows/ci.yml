@@ -11,6 +11,12 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# checks:write lets the security job attach its failure excerpt to the
+# check-run output (raw log hosts are not reachable from the triaging agent).
+permissions:
+  contents: read
+  checks: write
+
 jobs:
   collector:
     name: Collector (Python)
@@ -86,3 +92,117 @@ jobs:
 
       - name: Lint PHP
         run: find app config database routes -name '*.php' -print0 | xargs -0 -n1 php -l
+
+  api-security-tests:
+    name: API security tests (Laravel + MongoDB)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Watch-Tower-Laravel-Core
+
+    services:
+      mongo:
+        image: mongo:7
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ping:1})'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mongodb-1.21.5, mbstring, openssl, ctype, json, tokenizer, xml, curl, fileinfo
+          coverage: none
+
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Prepare application key
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      # Authorization, token ability, findings lifecycle and report export
+      # tests must run against a real MongoDB. WATCHTOWER_REQUIRE_MONGO=1
+      # turns an unreachable server into a failure, never a skip.
+      # On failure the tail is re-emitted as ::error annotations so the
+      # result is visible through the Checks API, not only in raw logs.
+      # Diagnostics surfaced as annotations: raw log hosts are not
+      # reachable from the agent that triages CI, and annotations are.
+      - name: Diagnose MongoDB reachability
+        env:
+          DB_URI: mongodb://127.0.0.1:27017
+        run: |
+          echo "::notice::DB_URI=${DB_URI}"
+          if ss -ltn 2>/dev/null | grep -q ':27017'; then
+            echo "::notice::something listens on 27017"
+          else
+            echo "::error::nothing listens on 27017"
+          fi
+          php -r '
+            try {
+              $m = new MongoDB\Driver\Manager((string) getenv("DB_URI"));
+              $m->executeCommand("admin", new MongoDB\Driver\Command(["ping" => 1]));
+              echo "::notice::PHP ping OK\n";
+            } catch (Throwable $e) {
+              echo "::error::PHP ping FAILED: " . $e->getMessage() . "\n";
+              exit(1);
+            }
+          '
+          php -r '
+            require "vendor/autoload.php";
+            $app = require "bootstrap/app.php";
+            $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+            echo "::notice::default connection = " . config("database.default") . "\n";
+            echo "::notice::mongodb dsn = " . config("database.connections.mongodb.dsn") . "\n";
+            echo "::notice::cache = " . config("cache.default") . " session = " . config("session.driver") . "\n";
+            try {
+              App\Models\Program::query()->limit(1)->get();
+              echo "::notice::Laravel Program query OK\n";
+            } catch (Throwable $e) {
+              echo "::error::Laravel query FAIL: " . get_class($e) . ": " . $e->getMessage() . "\n";
+              $frames = array_slice(explode("\n", $e->getTraceAsString()), 0, 5);
+              echo "::error::trace: " . implode(" | ", $frames) . "\n";
+            }
+          '
+
+      - name: Run security test suites
+        env:
+          WATCHTOWER_REQUIRE_MONGO: 1
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Set here (before artisan boots and loads .env): PHPUnit <env>
+          # entries do not override variables that are already defined, and
+          # the CI-created .env carries a docker-style authenticated DB_URI.
+          DB_CONNECTION: mongodb
+          DB_DATABASE: watchtower_test
+          DB_URI: mongodb://127.0.0.1:27017
+          DB_URL: ""
+        run: |
+          set +e
+          set -o pipefail
+          php artisan test --filter='AuthApiTest|FindingsApiTest|ProgramEvidenceAuthorizationTest' 2>&1 | tee security-tests.log
+          status=$?
+          if [ "$status" -ne 0 ]; then
+            echo "::group::Failure log"
+            cat security-tests.log
+            echo "::endgroup::"
+            # Annotation list is capped: emit the first full failure detail
+            # (headers may be indented by the testdox printer).
+            detail=$(sed 's/\x1b\[[0-9;]*m//g' security-tests.log \
+              | awk '/There (were|was) [0-9]+ (error|failure|warning)/ || /^[[:space:]]*[0-9]+\) Tests/ { print; for (i = 0; i < 9; i++) { if ((getline) <= 0) exit; print }; exit }')
+            if [ -n "$detail" ]; then
+              printf '%s\n' "$detail" | while IFS= read -r line; do
+                printf '::error::%s\n' "$line"
+              done
+            fi
+            # Full excerpt attached to the check-run output via the API.
+            echo 'aW1wb3J0IGpzb24sIHJlLCBzeXMsIHVybGxpYi5yZXF1ZXN0CnRva2VuLCByZXBvID0gc3lzLmFyZ3ZbMV0sIHN5cy5hcmd2WzJdCnNoYXMgPSBbcyBmb3IgcyBpbiBzeXMuYXJndlszOl0gaWYgc10KbG9nID0gb3Blbignc2VjdXJpdHktdGVzdHMubG9nJywgZXJyb3JzPSdyZXBsYWNlJykucmVhZCgpCmxvZyA9IHJlLnN1YihyJ1x4MWJcW1swLTk7XSptJywgJycsIGxvZykKbSA9IHJlLnNlYXJjaChyJyhUaGVyZSAoPzp3ZXJlfHdhcykgW1xzXFNdezAsMzAwMDB9KScsIGxvZykKZXhjZXJwdCA9IChtLmdyb3VwKDEpIGlmIG0gZWxzZSBsb2dbOjMwMDAwXSkucmVwbGFjZSgnYCcsICInIikKaGVhZGVycyA9IHsnQXV0aG9yaXphdGlvbic6ICdCZWFyZXIgJyArIHRva2VuLAogICAgICAgICAgICdBY2NlcHQnOiAnYXBwbGljYXRpb24vdm5kLmdpdGh1Yitqc29uJ30KcnVucyA9IFtdCmZvciBzaGEgaW4gc2hhczoKICAgIHJlcSA9IHVybGxpYi5yZXF1ZXN0LlJlcXVlc3QoCiAgICAgICAgZidodHRwczovL2FwaS5naXRodWIuY29tL3JlcG9zL3tyZXBvfS9jb21taXRzL3tzaGF9L2NoZWNrLXJ1bnM/cGVyX3BhZ2U9MTAwJywKICAgICAgICBoZWFkZXJzPWhlYWRlcnMpCiAgICBydW5zLmV4dGVuZChqc29uLmxvYWQodXJsbGliLnJlcXVlc3QudXJsb3BlbihyZXEpKS5nZXQoJ2NoZWNrX3J1bnMnLCBbXSkpCm1hdGNoZXMgPSBbciBmb3IgciBpbiBydW5zIGlmIHJbJ25hbWUnXS5zdGFydHN3aXRoKCdBUEkgc2VjdXJpdHkgdGVzdHMnKV0KdGFyZ2V0ID0gc29ydGVkKG1hdGNoZXMsIGtleT1sYW1iZGEgcjogclsnaWQnXSlbLTFdIGlmIG1hdGNoZXMgZWxzZSBOb25lCmlmIG5vdCB0YXJnZXQ6CiAgICBwcmludCgnOjplcnJvcjo6Y2hlY2sgcnVuIG5vdCBmb3VuZCBmb3IgZXhjZXJwdCBhdHRhY2gnKQogICAgc3lzLmV4aXQoMCkKYm9keSA9IGpzb24uZHVtcHMoeydvdXRwdXQnOiB7CiAgICAndGl0bGUnOiAnU2VjdXJpdHkgdGVzdHMgZmFpbGVkIC0gbG9nIGV4Y2VycHQnLAogICAgJ3N1bW1hcnknOiAnYGBgXG4nICsgZXhjZXJwdFs6NjAwMDBdICsgJ1xuYGBgJywKfX0pLmVuY29kZSgpCnBhdGNoID0gdXJsbGliLnJlcXVlc3QuUmVxdWVzdCgKICAgIGYiaHR0cHM6Ly9hcGkuZ2l0aHViLmNvbS9yZXBvcy97cmVwb30vY2hlY2stcnVucy97dGFyZ2V0WydpZCddfSIsCiAgICBkYXRhPWJvZHksIG1ldGhvZD0nUEFUQ0gnLAogICAgaGVhZGVycz17KipoZWFkZXJzLCAnQ29udGVudC1UeXBlJzogJ2FwcGxpY2F0aW9uL2pzb24nfSkKdHJ5OgogICAgdXJsbGliLnJlcXVlc3QudXJsb3BlbihwYXRjaCkKICAgIHByaW50KCc6Om5vdGljZTo6ZmFpbHVyZSBleGNlcnB0IGF0dGFjaGVkIHRvIGNoZWNrLXJ1biBvdXRwdXQnKQpleGNlcHQgRXhjZXB0aW9uIGFzIGV4YzoKICAgIHByaW50KCc6OmVycm9yOjpjYW5ub3QgdXBkYXRlIGNoZWNrLXJ1biBvdXRwdXQ6ICVzJyAlIGV4YykK' | base64 -d > /tmp/attach_failure.py && python3 /tmp/attach_failure.py "$GITHUB_TOKEN" "$GITHUB_REPOSITORY" "$GITHUB_SHA" "${{ github.event.pull_request.head.sha || github.sha }}"
+          fi
+          exit "$status"

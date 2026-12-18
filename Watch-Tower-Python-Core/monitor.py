@@ -420,6 +420,13 @@ def run_once(sources: list[str], args) -> int:
                 pi_notifications.send_digest(get_db())
             except Exception:  # noqa: BLE001 - notification issues must not fail the run
                 log.exception("program intelligence notification digest failed")
+        try:
+            from core.findings import notifications as finding_notifications
+            from database.db import get_db
+
+            finding_notifications.send_pending(get_db())
+        except Exception:  # noqa: BLE001 - notification issues must not fail the run
+            log.exception("findings notification digest failed")
     return 1 if failures else 0
 
 

@@ -1,11 +1,17 @@
 <?php
 
+use App\Http\Controllers\Api\AccessGrantsController;
+use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\AssetEventsController;
 use App\Http\Controllers\Api\AssetsController;
 use App\Http\Controllers\Api\CertificatesController;
 use App\Http\Controllers\Api\ChangesController;
 use App\Http\Controllers\Api\DiscoveryJobsController;
 use App\Http\Controllers\Api\DnsRecordsController;
+use App\Http\Controllers\Api\FindingEvidenceController;
+use App\Http\Controllers\Api\FindingRelationshipsController;
+use App\Http\Controllers\Api\FindingReportsController;
+use App\Http\Controllers\Api\FindingsController;
 use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\ProgramAssetsController;
 use App\Http\Controllers\Api\ProgramScopeController;
@@ -54,6 +60,18 @@ Route::get('/health', [HealthController::class, 'index']);
 Route::get('/user', function (Request $request) {
     return $request->user();
 })->middleware('auth:sanctum');
+
+// --- Authentication (Module 7) ---------------------------------------------
+// Login mints a personal access token with the 'api' ability; logout and /me
+// require both the token and that ability (see EnsureTokenAbility).
+Route::prefix('v2.1')->group(function () {
+    Route::post('auth/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+
+    Route::middleware(['throttle:120,1', 'auth:sanctum', 'token.ability:api'])->group(function () {
+        Route::post('auth/logout', [AuthController::class, 'logout']);
+        Route::get('auth/me', [AuthController::class, 'me']);
+    });
+});
 
 Route::prefix('v2.1')->middleware('throttle:120,1')->group(function () {
     Route::get('stats', [StatsController::class, 'index']);
@@ -272,4 +290,69 @@ Route::prefix('v2.1')->middleware('throttle:120,1')->group(function () {
 
     Route::get('priority-settings', [PrioritySettingsController::class, 'show']);
     Route::patch('priority-settings', [PrioritySettingsController::class, 'update']);
+
+    // --- Findings, evidence & reports (Module 07) ---------------------------
+    // Authenticated and additionally gated on the token 'api' ability;
+    // per-program grant checks happen inside each controller (deny by default).
+    Route::middleware(['auth:sanctum', 'token.ability:api'])->group(function () {
+        // Program access grant administration — system operator only.
+        Route::get('admin/access-grants', [AccessGrantsController::class, 'index']);
+        Route::post('admin/access-grants', [AccessGrantsController::class, 'store']);
+        Route::delete('admin/access-grants/{id}', [AccessGrantsController::class, 'revoke'])
+            ->where('id', '[A-Za-z0-9_-]{1,64}');
+
+        Route::get('findings', [FindingsController::class, 'index']);
+        Route::post('findings', [FindingsController::class, 'store']);
+        Route::get('findings/{id}', [FindingsController::class, 'show'])
+            ->where('id', '[A-Za-z0-9_-]{1,64}');
+        Route::patch('findings/{id}', [FindingsController::class, 'update'])
+            ->where('id', '[A-Za-z0-9_-]{1,64}');
+        Route::post('findings/{id}/transition', [FindingsController::class, 'transition'])
+            ->where('id', '[A-Za-z0-9_-]{1,64}');
+        Route::get('findings/{id}/history', [FindingsController::class, 'history'])
+            ->where('id', '[A-Za-z0-9_-]{1,64}');
+        Route::post('findings/{id}/validate', [FindingsController::class, 'recordValidation'])
+            ->where('id', '[A-Za-z0-9_-]{1,64}');
+        Route::get('findings/{id}/validation-history', [FindingsController::class, 'validationHistory'])
+            ->where('id', '[A-Za-z0-9_-]{1,64}');
+        Route::get('findings/{id}/notes', [FindingsController::class, 'notesIndex'])
+            ->where('id', '[A-Za-z0-9_-]{1,64}');
+        Route::post('findings/{id}/notes', [FindingsController::class, 'notesStore'])
+            ->where('id', '[A-Za-z0-9_-]{1,64}');
+        Route::post('findings/{id}/assign', [FindingsController::class, 'assign'])
+            ->where('id', '[A-Za-z0-9_-]{1,64}');
+        Route::get('findings/{id}/recommendations', [FindingsController::class, 'recommendationsIndex'])
+            ->where('id', '[A-Za-z0-9_-]{1,64}');
+        Route::post('findings/{id}/recommendations/{recommendationId}/dismiss', [FindingsController::class, 'dismissRecommendation'])
+            ->where('id', '[A-Za-z0-9_-]{1,64}')->where('recommendationId', '[A-Za-z0-9_-]{1,64}');
+
+        Route::get('findings/{id}/evidence', [FindingEvidenceController::class, 'index'])
+            ->where('id', '[A-Za-z0-9_-]{1,64}');
+        Route::post('findings/{id}/evidence', [FindingEvidenceController::class, 'store'])
+            ->where('id', '[A-Za-z0-9_-]{1,64}');
+        Route::get('findings/{id}/evidence/{evidenceId}', [FindingEvidenceController::class, 'show'])
+            ->where('id', '[A-Za-z0-9_-]{1,64}')->where('evidenceId', '[A-Za-z0-9_-]{1,64}');
+        Route::delete('findings/{id}/evidence/{evidenceId}', [FindingEvidenceController::class, 'destroy'])
+            ->where('id', '[A-Za-z0-9_-]{1,64}')->where('evidenceId', '[A-Za-z0-9_-]{1,64}');
+
+        Route::get('findings/{id}/duplicates', [FindingRelationshipsController::class, 'duplicates'])
+            ->where('id', '[A-Za-z0-9_-]{1,64}');
+        Route::post('findings/{id}/merge', [FindingRelationshipsController::class, 'merge'])
+            ->where('id', '[A-Za-z0-9_-]{1,64}');
+        Route::post('findings/{id}/separate', [FindingRelationshipsController::class, 'separate'])
+            ->where('id', '[A-Za-z0-9_-]{1,64}');
+        Route::post('findings/{id}/mark-related', [FindingRelationshipsController::class, 'markRelated'])
+            ->where('id', '[A-Za-z0-9_-]{1,64}');
+
+        Route::get('findings/{id}/reports', [FindingReportsController::class, 'index'])
+            ->where('id', '[A-Za-z0-9_-]{1,64}');
+        Route::post('findings/{id}/reports', [FindingReportsController::class, 'store'])
+            ->where('id', '[A-Za-z0-9_-]{1,64}');
+        Route::get('reports/{reportId}', [FindingReportsController::class, 'show'])
+            ->where('reportId', '[A-Za-z0-9_-]{1,64}');
+        Route::patch('reports/{reportId}', [FindingReportsController::class, 'update'])
+            ->where('reportId', '[A-Za-z0-9_-]{1,64}');
+        Route::get('reports/{reportId}/export', [FindingReportsController::class, 'export'])
+            ->where('reportId', '[A-Za-z0-9_-]{1,64}');
+    });
 });

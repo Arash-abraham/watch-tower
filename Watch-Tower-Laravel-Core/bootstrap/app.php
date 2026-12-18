@@ -12,7 +12,10 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        $middleware->alias([
+            // Extra ability check on top of auth:sanctum (Module 7).
+            'token.ability' => \App\Http\Middleware\EnsureTokenAbility::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //
