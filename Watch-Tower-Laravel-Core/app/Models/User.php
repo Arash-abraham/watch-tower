@@ -7,7 +7,11 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Foundation\Auth\User as Authenticatable;
+// Mongo-backed auth base: Illuminate's stock model builds a PDO query
+// builder that cannot run on the mongodb driver (prepare() on null). The
+// mongo Auth\User keeps every Authenticatable contract but swaps in
+// MongoDB\Laravel\Query\Builder via the DocumentModel trait.
+use MongoDB\Laravel\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 
