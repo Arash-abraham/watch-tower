@@ -150,6 +150,22 @@ jobs:
               exit(1);
             }
           '
+          php -r '
+            require "vendor/autoload.php";
+            $app = require "bootstrap/app.php";
+            $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+            echo "::notice::default connection = " . config("database.default") . "\n";
+            echo "::notice::mongodb dsn = " . config("database.connections.mongodb.dsn") . "\n";
+            echo "::notice::cache = " . config("cache.default") . " session = " . config("session.driver") . "\n";
+            try {
+              App\Models\Program::query()->limit(1)->get();
+              echo "::notice::Laravel Program query OK\n";
+            } catch (Throwable $e) {
+              echo "::error::Laravel query FAIL: " . get_class($e) . ": " . $e->getMessage() . "\n";
+              $frames = array_slice(explode("\n", $e->getTraceAsString()), 0, 5);
+              echo "::error::trace: " . implode(" | ", $frames) . "\n";
+            }
+          '
 
       - name: Run security test suites
         env:
@@ -171,7 +187,9 @@ jobs:
             cat security-tests.log
             echo "::endgroup::"
             # Most informative lines first — the annotation list is capped.
-            matches=$(grep -m 8 -E "not reachable|Fatal|Failed asserting|Connection|Exception|There (were|was)" security-tests.log)
+            # Stack frames are noise; exception messages carry the cause.
+            matches=$(grep -E "Exception|Error|not reachable|Failed asserting|There (were|was)" security-tests.log \
+              | grep -vE "vendor/|^[[:space:]]*at |#[0-9]+ " | head -n 8)
             if [ -n "$matches" ]; then
               printf '%s\n' "$matches"
             else
