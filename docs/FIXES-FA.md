@@ -84,13 +84,26 @@ Python collector  ──►  MongoDB  ──►  Laravel API  ──►  Vue das
   (`/admin/access-grants` فقط operator + دستور `watchtower:grant`)، و
   gateهای 404/403 روی همهٔ مسیرهای findings. تست‌ها:
   `tests/Feature/AuthApiTest.php`.
-- ✅ **تست‌های Feature با Mongo در CI** — انجام شد: job جدید
+- ✅ **تست‌های Feature با Mongo در CI** — انجام شد و **سبز است**: job جدید
   `api-security-tests` در `.github/workflows/ci.yml` با سرویس `mongo:7`،
   `WATCHTOWER_REQUIRE_MONGO=1` و فیلتر
   `AuthApiTest|FindingsApiTest|ProgramEvidenceAuthorizationTest`.
   `phpunit.xml` به `mongodb`/`watchtower_test` سوییچ شد؛
   `TestCase::requireMongo()` بدون سرور skip و با `WATCHTOWER_REQUIRE_MONGO=1`
   fail می‌کند.
+  نکات MongoDB که در CI پیدا شد (مهم برای نگهداری):
+  - مدل‌های احراز هویت باید DocumentModel داشته باشند، وگرنه query builder
+    مبتنی بر PDO می‌شود و `prepare() on null` می‌دهد:
+    `User extends MongoDB\Laravel\Auth\User` و
+    `PersonalAccessToken extends Sanctum + DocumentModel` (ثبت‌شده در
+    `AppServiceProvider` با `Sanctum::usePersonalAccessTokenModel`).
+  - `RequestGuard` کاربر resolve‌شده را روی singleton نگه می‌دارد؛
+    `Tests\TestCase::call()` درخواست‌های دارای `Authorization` را با
+    `forgetGuards()` پاک می‌کند تا هر درخواست دوباره توکن را resolve کند
+    (درخواست‌های `actingAs` دست‌نخورده می‌مانند).
+  - لاگ خام runner از sandbox در دسترس نیست؛ خطاها از طریق
+    `::error::` annotation و پیوست متن خطا به check-run output خوانده
+    می‌شوند (`checks: write` در permissions ورک‌فلو).
 - ⏳ اجرای `composer install` و `php artisan migrate` روی سیستم شما (اولین
   بار) — CI خودش نصب می‌کند؛ فقط برای اجرای محلی لازم است.
 - ⏳ شمارش ساب‌دامین و مانیتور کشف دارایی — خارج از دامنهٔ Module 7؛ فقط
