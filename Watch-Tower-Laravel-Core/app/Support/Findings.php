@@ -256,7 +256,11 @@ final class Findings
         if (strlen($value) > 4000) {
             throw new \InvalidArgumentException('evidence string field exceeds 4000 characters');
         }
-        $value = (string) preg_replace(self::SECRET_VALUE_RE, '[REDACTED]', $value);
+        $replaced = preg_replace(self::SECRET_VALUE_RE, '[REDACTED]', $value);
+        if (is_string($replaced) && $replaced !== $value) {
+            $redactions++;
+            $value = $replaced;
+        }
         // Strip query/fragment from embedded URLs (tokens live in queries).
         $value = (string) preg_replace_callback(
             '/\bhttps?:\/\/[^\s"\'<>]+/i',

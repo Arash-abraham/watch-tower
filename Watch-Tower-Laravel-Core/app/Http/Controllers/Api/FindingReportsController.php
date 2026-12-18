@@ -177,6 +177,14 @@ class FindingReportsController extends Controller
         }
 
         $report = $this->loadReport($reportId);
+        // Export the newest immutable version for this finding.
+        $latest = FindingReport::query()
+            ->whereIn('finding_id', Mongo::idVariants((string) $report->finding_id))
+            ->orderByDesc('version')
+            ->first();
+        if ($latest !== null) {
+            $report = $latest;
+        }
         $programId = (string) $report->program_id;
         Findings::gate($request, $programId, 'review', 'Your program role cannot export reports.');
 
