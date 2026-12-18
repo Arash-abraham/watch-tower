@@ -49,6 +49,7 @@ class FindingEvidenceController extends Controller
         Findings::gate($request, $programId, 'evidence', 'Your program role cannot add evidence.');
 
         $content = $this->validateContent($data['type'], $data['content']);
+        $summary = $data['summary'] ?? null;
 
         try {
             $sanitized = Findings::sanitizeEvidenceData($content);
@@ -67,8 +68,8 @@ class FindingEvidenceController extends Controller
             'type' => $data['type'],
             'source' => 'api',
             'content' => $sanitized['data'],
-            'summary' => $data['summary'] !== null
-                ? mb_substr(Findings::stripControl(trim($data['summary'])), 0, 500) : null,
+            'summary' => $summary !== null
+                ? mb_substr(Findings::stripControl(trim($summary)), 0, 500) : null,
             'sha256' => $digest,
             'sensitivity' => $data['sensitivity'] ?? 'normal',
             'redaction_status' => $sanitized['redactions'] > 0 ? 'APPLIED' : 'NOT_NEEDED',

@@ -99,19 +99,18 @@ class FindingRelationshipsController extends Controller
         if ($dupId === $canonId) {
             abort(422, 'A finding cannot be merged with itself.');
         }
+        $pairKey = $this->pairKey($dupId, $canonId);
+        if (FindingRelationship::query()
+            ->where('program_id', $programId)->where('pair_key', $pairKey)
+            ->where('status', 'ACTIVE')->exists()) {
+            abort(409, 'An active relationship already exists for this pair.');
+        }
         if (in_array((string) $duplicate->status, ['DUPLICATE', 'ARCHIVED'], true)
             || $duplicate->merged_into !== null) {
             abort(422, 'Finding is already merged or archived.');
         }
         if ((string) $canonical->status === 'DUPLICATE' || $canonical->merged_into !== null) {
             abort(422, 'Target is itself a duplicate; merge into a canonical finding.');
-        }
-
-        $pairKey = $this->pairKey($dupId, $canonId);
-        if (FindingRelationship::query()
-            ->where('program_id', $programId)->where('pair_key', $pairKey)
-            ->where('status', 'ACTIVE')->exists()) {
-            abort(409, 'An active relationship already exists for this pair.');
         }
 
         $dupVariants = Mongo::idVariants($dupId);

@@ -181,6 +181,7 @@ class FindingsController extends Controller
                 'endpoint' => $endpoint,
                 'category' => $category,
                 'title' => $title,
+                'source_id' => $sourceId,
                 'status' => 'NEW',
                 'severity' => null,
                 'validation_status' => 'UNREVIEWED',

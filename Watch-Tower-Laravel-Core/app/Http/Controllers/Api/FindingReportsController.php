@@ -102,6 +102,16 @@ class FindingReportsController extends Controller
         ]);
 
         $report = $this->loadReport($reportId);
+        // Versions are immutable rows; the optimistic-lock check must run
+        // against the newest row for this finding, which may be ahead of the
+        // id the client first received.
+        $latest = FindingReport::query()
+            ->whereIn('finding_id', Mongo::idVariants((string) $report->finding_id))
+            ->orderByDesc('version')
+            ->first();
+        if ($latest !== null) {
+            $report = $latest;
+        }
         $programId = (string) $report->program_id;
         Findings::gate($request, $programId, 'review', 'Your program role cannot write reports.');
 
