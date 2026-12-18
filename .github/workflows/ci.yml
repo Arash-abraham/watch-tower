@@ -126,9 +126,22 @@ jobs:
       # Authorization, token ability, findings lifecycle and report export
       # tests must run against a real MongoDB. WATCHTOWER_REQUIRE_MONGO=1
       # turns an unreachable server into a failure, never a skip.
+      # On failure the tail is re-emitted as ::error annotations so the
+      # result is visible through the Checks API, not only in raw logs.
       - name: Run security test suites
         env:
           WATCHTOWER_REQUIRE_MONGO: 1
-        run: >
-          php artisan test
-          --filter='AuthApiTest|FindingsApiTest|ProgramEvidenceAuthorizationTest'
+        run: |
+          set +e
+          set -o pipefail
+          php artisan test --filter='AuthApiTest|FindingsApiTest|ProgramEvidenceAuthorizationTest' 2>&1 | tee security-tests.log
+          status=$?
+          if [ "$status" -ne 0 ]; then
+            echo "::group::Failure tail"
+            tail -n 40 security-tests.log
+            echo "::endgroup::"
+            tail -n 12 security-tests.log | while IFS= read -r line; do
+              printf '::error::%s\n' "$line"
+            done
+          fi
+          exit "$status"
