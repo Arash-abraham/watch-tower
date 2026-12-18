@@ -138,9 +138,14 @@ jobs:
           status=$?
           if [ "$status" -ne 0 ]; then
             echo "::group::Failure tail"
-            tail -n 40 security-tests.log
+            tail -n 60 security-tests.log
             echo "::endgroup::"
-            tail -n 12 security-tests.log | while IFS= read -r line; do
+            # One annotation per failing test (+ its first detail line) plus
+            # standalone fatal/reachability messages.
+            awk '
+              /^[0-9]+\) / { print; if (getline > 0) print; next }
+              /not reachable|PHP Fatal|There (were|was) [0-9]+ (failure|error)|FAILURES!/ { print }
+            ' security-tests.log | head -n 30 | while IFS= read -r line; do
               printf '::error::%s\n' "$line"
             done
           fi

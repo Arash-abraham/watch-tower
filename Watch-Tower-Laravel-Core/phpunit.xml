@@ -18,21 +18,21 @@
         </include>
     </source>
     <php>
-        <env name="APP_ENV" value="testing"/>
+        <env force="true" name="APP_ENV" value="testing"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>
-        <env name="CACHE_STORE" value="array"/>
+        <env force="true" name="CACHE_STORE" value="array"/>
         <!-- Users, tokens and findings live in MongoDB (default connection);
              data-backed tests skip when no server is reachable unless
              WATCHTOWER_REQUIRE_MONGO=1 turns that skip into a failure. -->
-        <env name="DB_CONNECTION" value="mongodb"/>
-        <env name="DB_DATABASE" value="watchtower_test"/>
-        <env name="DB_URI" value="mongodb://127.0.0.1:27017"/>
-        <env name="DB_URL" value=""/>
+        <env force="true" name="DB_CONNECTION" value="mongodb"/>
+        <env force="true" name="DB_DATABASE" value="watchtower_test"/>
+        <env force="true" name="DB_URI" value="mongodb://127.0.0.1:27017"/>
+        <env force="true" name="DB_URL" value=""/>
         <env name="MAIL_MAILER" value="array"/>
-        <env name="QUEUE_CONNECTION" value="sync"/>
-        <env name="SESSION_DRIVER" value="array"/>
+        <env force="true" name="QUEUE_CONNECTION" value="sync"/>
+        <env force="true" name="SESSION_DRIVER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
